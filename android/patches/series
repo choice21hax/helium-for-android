@@ -1,4 +1,5 @@
 use-phone-defaults-on-phones.patch
+keep-background-extensions-running.patch
 reduce-apk-size.patch
 fix-build.patch
 disable-safe-browsing.patch

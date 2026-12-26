@@ -1,0 +1,95 @@
+--- a/chrome/browser/extensions/extension_service.cc
++++ b/chrome/browser/extensions/extension_service.cc
+@@ -8,6 +8,7 @@
+ 
+ #include <algorithm>
+ #include <iterator>
++#include <map>
+ #include <memory>
+ #include <optional>
+ #include <set>
+@@ -22,6 +23,7 @@
+ #include "base/functional/callback.h"
+ #include "base/location.h"
+ #include "base/metrics/histogram_functions.h"
++#include "base/no_destructor.h"
+ #include "base/observer_list.h"
+ #include "base/one_shot_event.h"
+ #include "base/stl_util.h"
+@@ -113,6 +115,7 @@
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/features/feature_developer_mode_only.h"
+ #include "extensions/common/manifest_constants.h"
++#include "extensions/common/manifest_handlers/background_info.h"
+ #include "extensions/common/manifest_handlers/manifest_url_handlers.h"
+ #include "extensions/common/manifest_handlers/shared_module_info.h"
+ #include "extensions/common/permissions/api_permission.h"
+@@ -819,6 +822,29 @@ void ExtensionService::OnExtensionHostRenderProcessGone(
+       FROM_HERE, base::BindOnce(&ExtensionRegistrar::TerminateExtension,
+                                 extension_registrar_->GetWeakPtr(),
+                                 extension_host->extension_id()));
++
++#if BUILDFLAG(IS_ANDROID)
++  // Android kills processes to free memory, and there is no crash notification
++  // here to reload the extension from. Bring back extensions that are meant to
++  // always run, waiting longer each time if they keep going away.
++  if (extension_host->extension() &&
++      BackgroundInfo::HasPersistentBackgroundPage(
++          extension_host->extension())) {
++    static base::NoDestructor<
++        std::map<ExtensionId, std::pair<base::TimeTicks, int>>>
++        terminations;
++    auto& [last_time, count] = (*terminations)[extension_host->extension_id()];
++    const base::TimeTicks now = base::TimeTicks::Now();
++    count = now - last_time < base::Minutes(10) ? std::min(count + 1, 8) : 0;
++    last_time = now;
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
++        FROM_HERE,
++        base::BindOnce(&ExtensionRegistrar::ReloadExtensionWithQuietFailure,
++                       extension_registrar_->GetWeakPtr(),
++                       extension_host->extension_id()),
++        base::Seconds(1 << count));
++  }
++#endif  // BUILDFLAG(IS_ANDROID)
+ }
+ 
+ void ExtensionService::OnRenderProcessHostCreated(
+--- a/extensions/browser/extension_host.cc
++++ b/extensions/browser/extension_host.cc
+@@ -14,6 +14,7 @@
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/timer/elapsed_timer.h"
++#include "build/build_config.h"
+ #include "components/input/native_web_keyboard_event.h"
+ #include "components/javascript_dialogs/app_modal_dialog_manager.h"
+ #include "content/public/browser/browser_context.h"
+@@ -48,6 +49,10 @@
+ #include "ui/color/color_provider_source.h"
+ #include "ui/color/color_provider_utils.h"
+ 
++#if BUILDFLAG(IS_ANDROID)
++#include "content/public/browser/android/child_process_importance.h"
++#endif
++
+ using content::RenderProcessHost;
+ using content::WebContents;
+ 
+@@ -157,6 +162,17 @@ ExtensionHost::ExtensionHost(const Extension* extension,
+ 
+   if (host_type == mojom::ViewType::kExtensionBackgroundPage) {
+     host_contents_->SetColorProviderSource(NoOpColorProviderSource::Get());
++
++#if BUILDFLAG(IS_ANDROID)
++    // Background pages are never visible, so Android would give their process
++    // the lowest priority and kill it first. A persistent background page has
++    // to keep running: page loads wait for the ones that filter requests.
++    if (BackgroundInfo::HasPersistentBackgroundPage(extension_)) {
++      host_contents_->SetPrimaryPageImportance(
++          content::ChildProcessImportance::MODERATE,
++          content::ChildProcessImportance::NORMAL);
++    }
++#endif
+   }
+ 
+   // Listen for when an extension is unloaded from the same profile, as it may
