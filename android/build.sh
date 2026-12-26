@@ -7,11 +7,13 @@
 # See android/README.md.
 #
 # usage: android/build.sh [all|fetch|prepare|configure|compile]
+#        android/build.sh compile [extra autoninja arguments]
 #
 # environment:
 #   BUILD_DIR   where the source and the output go (default: <repo>/build)
 #   TARGET_CPU  arm64 (default), arm or x64
 #   JOBS        parallel jobs (default: decided by autoninja)
+#   LIGHT=1     skip the optimizations that need the most memory and time
 
 set -euo pipefail
 
@@ -27,6 +29,8 @@ TARGET="${TARGET:-chrome_public_apk}"
 export PATH="$BUILD_DIR/depot_tools:$PATH"
 export DEPOT_TOOLS_UPDATE=0
 export PYTHONDONTWRITEBYTECODE=1
+# Java announces these on stderr, which Chromium's build scripts take for an error
+unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 
 fetch() {
     mkdir -p "$BUILD_DIR" "$CACHE"
@@ -75,18 +79,23 @@ configure() {
         # Later assignments win over the shared ones
         cat "$ROOT/android/flags.gn"
         echo "target_cpu=\"$TARGET_CPU\""
+        if [ "${LIGHT:-0}" = 1 ]; then
+            echo "use_thin_lto=false"
+            # Generating the second snapshot means building Blink twice
+            echo "include_both_v8_snapshots=false"
+        fi
     } | awk -F= '{ line[$1] = $0 } END { for (k in line) print line[k] }' \
         | sort > "$SRC/$OUT/args.gn"
     (cd "$SRC" && gn gen "$OUT" --fail-on-unused-args)
 }
 
 compile() {
-    (cd "$SRC" && autoninja ${JOBS:+-j "$JOBS"} -C "$OUT" "$TARGET")
+    (cd "$SRC" && autoninja ${JOBS:+-j "$JOBS"} -C "$OUT" "$@" "$TARGET")
     ls -la "$SRC/$OUT/apks/"*.apk
 }
 
 case "${1:-all}" in
     all) fetch; prepare; configure; compile ;;
-    fetch|prepare|configure|compile) "$1" ;;
-    *) sed -n '9,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;;
+    fetch|prepare|configure|compile) "$@" ;;
+    *) sed -n '9,18s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;;
 esac

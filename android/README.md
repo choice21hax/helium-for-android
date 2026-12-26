@@ -17,12 +17,16 @@ only what Android needs on top of them:
 
 ## Building
 Chromium for Android can only be built on x86-64 Linux. Plan for about 100 GB of
-disk space, and at least 32 GB of RAM for linking an official build.
+disk space, and at least 32 GB of RAM.
 
 ```sh
 android/build.sh                  # everything, output goes to build/
 TARGET_CPU=x64 android/build.sh   # for an emulator
 ```
+
+On anything smaller than a build server, set `LIGHT=1`. It skips link-time optimization and
+the V8 context snapshot, which also removes about a third of the build steps. The
+browser has the same features, but may start and run slower.
 
 The steps can also run one at a time: `fetch`, `prepare`, `configure`, `compile`.
 The APK ends up in `build/src/out/Android-arm64/apks/ChromePublic.apk`. It's
