@@ -19,6 +19,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/types/to_address.h"
+#include "build/build_config.h"
 #include "brave/browser/containers/container_specifier_utils.h"
 #include "brave/components/containers/content/browser/storage_partition_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -87,6 +88,7 @@ void AppendOpenTabReferencedContainerIds(Profile* profile,
   });
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Appends the container ids of the saved pinned tabs, which are opened in them
 // later, to the given set.
 void AppendPinnedTabReferencedContainerIds(Profile* profile,
@@ -104,6 +106,7 @@ void AppendPinnedTabReferencedContainerIds(Profile* profile,
     }
   }
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Appends the container ids referenced by the serialized navigation entries to
 // the given set.
@@ -354,8 +357,10 @@ void ContainersServiceDelegate::MaybeRunOnReferencedContainerIdsLoaded() {
 
   AppendOpenTabReferencedContainerIds(base::to_address(profile_),
                                       pending_referenced_container_ids_);
+#if !BUILDFLAG(IS_ANDROID)
   AppendPinnedTabReferencedContainerIds(base::to_address(profile_),
                                         pending_referenced_container_ids_);
+#endif
 
   // Reply via a task runner to avoid a synchronous reply in case everything is
   // ready immediately.

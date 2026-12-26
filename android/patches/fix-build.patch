@@ -1,3 +1,100 @@
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -1239,7 +1239,8 @@ bool ChromeDownloadManagerDelegate::ShouldOpenDownload(
+ 
+ bool ChromeDownloadManagerDelegate::ShouldObfuscateDownload(
+     download::DownloadItem* item) {
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) && \
++    (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID))
+   if (!base::FeatureList::IsEnabled(
+           enterprise_obfuscation::kEnterpriseFileObfuscation)) {
+     return false;
+--- a/chrome/browser/download/download_ui_safe_browsing_util.cc
++++ b/chrome/browser/download/download_ui_safe_browsing_util.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/download/download_ui_safe_browsing_util.h"
+ 
++#include "base/files/file_path.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/strings/stringprintf.h"
+ #include "chrome/browser/profiles/profile.h"
+--- a/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
++++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
+@@ -56,6 +56,7 @@
+ #include "components/guest_view/browser/guest_view_base.h"
+ #include "components/policy/core/common/chrome_schema.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/web_ui/safe_browsing_ui.h"
+ #include "components/safe_browsing/core/browser/realtime/url_lookup_service_base.h"
+ #include "components/safe_browsing/core/common/features.h"
+@@ -1022,7 +1023,11 @@ void ContentAnalysisDelegate::FillAllResultsWith(bool status) {
+ }
+ 
+ BinaryUploadService* ContentAnalysisDelegate::GetBinaryUploadService() {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return GetBinaryUploadServiceForConnector(profile_, data_.settings);
++#else
++  return nullptr;
++#endif
+ }
+ 
+ safe_browsing::SafeBrowsingNavigationObserverManager*
+--- a/chrome/browser/global_features.cc
++++ b/chrome/browser/global_features.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/safe_browsing/advanced_protection/application_advanced_protection_status_detector.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/views/frame/glass_frame_service.h"
++#include "chrome/common/chrome_features.h"
+ #include "components/application_locale_storage/application_locale_storage.h"
+ #include "components/browser_apis/tab_drag/sessions/tab_drag_session_manager.h"
+ #include "components/on_device_translation/buildflags/buildflags.h"
+@@ -70,7 +71,6 @@
+ #include "chrome/browser/lifetime/smart_restart_metrics_observer.h"
+ #include "chrome/browser/ui/startup/profile_launch_observer.h"
+ #include "chrome/browser/upgrade_detector/upgrade_detector.h"
+-#include "chrome/common/chrome_features.h"
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+--- a/chrome/browser/helium_flag_entries.h
++++ b/chrome/browser/helium_flag_entries.h
+@@ -102,12 +102,14 @@
+      "bookmark star, page zoom, PWA install/open, local file access, and more. "
+      "Important actions and indicators will be missing. Helium flag.",
+      kOsDesktop, FEATURE_VALUE_TYPE(features::kHeliumHidePageActions)},
++#if !BUILDFLAG(IS_ANDROID)
+     {helium::kHeliumUnifiedTabStripCommandLine,
+      "Scrollable horizontal tab strip",
+      "Enables the unified tab strip, which scrolls horizontal tabs when they "
+      "overflow instead of shrinking them further. Also lets you pin and unpin "
+      "tabs by dragging them. Helium flag.",
+      kOsDesktop, FEATURE_VALUE_TYPE(tabs::kTabStripUnification)},
++#endif
+     // platform
+ #if BUILDFLAG(IS_LINUX)
+     {helium::kMiddleClickPasteEnabledCommandLine, "Middle Click Paste",
+--- a/chrome/browser/profiles/profile_avatar_icon_util.cc
++++ b/chrome/browser/profiles/profile_avatar_icon_util.cc
+@@ -1043,6 +1043,7 @@ base::DictValue GetDefaultProfileAvatarIconAndLabel(SkColor fill_color,
+       /*is_placeholder=*/false);
+ }
+ 
++#if !BUILDFLAG(IS_ANDROID)
+ base::DictValue GetPlaceholderCustomAvatarIconAndLabel(int index,
+                                                        SkColor fill_color,
+                                                        SkColor stroke_color) {
+@@ -1058,6 +1059,7 @@ base::DictValue GetPlaceholderCustomAvatarIconAndLabel(int index,
+       false, /*is_gaia_avatar=*/false, /*is_custom_avatar=*/true,
+       /*is_placeholder=*/true);
+ }
++#endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ base::ListValue GetCustomProfileAvatarIconsAndLabels(
+     size_t selected_avatar_idx) {
 --- a/chrome/browser/safe_browsing/BUILD.gn
 +++ b/chrome/browser/safe_browsing/BUILD.gn
 @@ -125,20 +125,7 @@ static_library("safe_browsing") {
@@ -162,6 +259,27 @@
  #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
  #include "chrome/browser/ui/webui/on_device_internals/on_device_internals_ui.h"
  #include "chrome/browser/ui/webui/organizer_panel/organizer_panel_ui.h"
+--- a/chrome/common/extensions/api/api_sources.gni
++++ b/chrome/common/extensions/api/api_sources.gni
+@@ -57,6 +57,10 @@ if (enable_guest_view) {
+   schema_sources_ += [ "chrome_web_view_internal.json" ]
+ }
+ 
++if (is_win || is_mac || is_linux || is_android) {
++  schema_sources_ += [ "sync_vault_provider.webidl" ]
++}
++
+ # Schemas that should be used only to generate the JSON strings and function
+ # registration. These do not generate the strong C++ types.
+ uncompiled_sources_ = [
+@@ -100,7 +104,6 @@ if (enable_extensions) {
+ 
+   if (is_win || is_mac || is_linux) {
+     schema_sources_ += [
+-      "sync_vault_provider.webidl",
+       "web_authentication_proxy.webidl",
+     ]
+   }
 --- a/chrome/common/webui_url_constants.cc
 +++ b/chrome/common/webui_url_constants.cc
 @@ -136,8 +136,8 @@ base::span<const base::cstring_view> ChromeURLHosts() {
@@ -206,3 +324,23 @@
  COMPONENT_EXPORT(AUTOFILL)
  BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kAutofillAiServerModelCacheAge);
  COMPONENT_EXPORT(AUTOFILL)
+--- a/components/resources/components_resources.grd
++++ b/components/resources/components_resources.grd
+@@ -29,6 +29,7 @@ dev_ui_components_resources.grd.
+ 
+       <if expr="is_android">
+         <part file="android_system_error_page_resources.grdp" />
++        <part file="supervised_user_resources.grdp" />
+       </if>
+       <if expr="enable_private_insights">
+         <part file="private_insights_resources.grdp" />
+--- a/components/safe_browsing/content/browser/triggers/trigger_manager.cc
++++ b/components/safe_browsing/content/browser/triggers/trigger_manager.cc
+@@ -13,6 +13,7 @@
+ #include "components/safe_browsing/content/browser/threat_details/threat_details.h"
+ #include "components/safe_browsing/content/browser/web_contents_key.h"
+ #include "components/safe_browsing/core/common/features.h"
++#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/security_interstitials/core/unsafe_resource.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_thread.h"
