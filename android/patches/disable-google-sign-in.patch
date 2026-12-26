@@ -1,3 +1,18 @@
+--- a/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
+@@ -210,6 +210,12 @@ public class IdentityDiscController
+             return;
+         }
+ 
++        // Helium has no Google sign-in, so there is no account to show.
++        if (getSignedInAccountInfo() == null) {
++            mButtonData.setCanShow(false);
++            return;
++        }
++
+         ensureProfileDataCache(mProfile);
+         final @Nullable CoreAccountId accountId = AccountInfo.getIdFrom(getSignedInAccountInfo());
+         final @Nullable DisplayableProfileData profileData =
 --- a/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/GoogleServicesSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/GoogleServicesSettings.java
 @@ -132,13 +132,12 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
@@ -102,3 +117,14 @@
          // Should be called after re-seeding accounts to make sure that we get the new email.
          maybeUpdateLegacyPrimaryAccountEmail();
      }
+--- a/components/signin/public/base/signin_switches.cc
++++ b/components/signin/public/base/signin_switches.cc
+@@ -915,7 +915,7 @@ BASE_FEATURE(kSigninInterceptGraphicUpdate, base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+ 
+ #if BUILDFLAG(IS_ANDROID)
+-BASE_FEATURE(kSigninLevelUpButton, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kSigninLevelUpButton, base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

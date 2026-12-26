@@ -739,7 +739,7 @@
  #include "chrome/browser/ui/webui/organizer_panel/organizer_panel_ui.h"
 --- a/chrome/common/extensions/api/api_sources.gni
 +++ b/chrome/common/extensions/api/api_sources.gni
-@@ -57,6 +57,10 @@ if (enable_guest_view) {
+@@ -57,13 +57,19 @@ if (enable_guest_view) {
    schema_sources_ += [ "chrome_web_view_internal.json" ]
  }
  
@@ -750,7 +750,16 @@
  # Schemas that should be used only to generate the JSON strings and function
  # registration. These do not generate the strong C++ types.
  uncompiled_sources_ = [
-@@ -100,7 +104,6 @@ if (enable_extensions) {
+   "action.json",
++  "browser_action.json",
+   "browsing_data.json",
+   "commands.json",
+   "extension.json",
++  "page_action.json",
+   "top_sites.json",
+ ]
+ 
+@@ -100,7 +106,6 @@ if (enable_extensions) {
  
    if (is_win || is_mac || is_linux) {
      schema_sources_ += [
@@ -758,6 +767,18 @@
        "web_authentication_proxy.webidl",
      ]
    }
+@@ -135,11 +140,6 @@ if (enable_extensions) {
+     schema_sources_ += [ "pdf_viewer_private.idl" ]
+   }
+ 
+-  uncompiled_sources_ += [
+-    "browser_action.json",
+-    "page_action.json",
+-  ]
+-
+   if (is_chromeos) {
+     uncompiled_sources_ += [
+       "chromeos_info_private.json",
 --- a/chrome/common/webui_url_constants.cc
 +++ b/chrome/common/webui_url_constants.cc
 @@ -136,8 +136,8 @@ base::span<const base::cstring_view> ChromeURLHosts() {
