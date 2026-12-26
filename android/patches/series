@@ -1,3 +1,4 @@
+use-phone-defaults-on-phones.patch
 fix-build.patch
 disable-safe-browsing.patch
 disable-google-sign-in.patch

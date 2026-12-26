@@ -1,0 +1,185 @@
+--- a/chrome/browser/chrome_browser_field_trials.cc
++++ b/chrome/browser/chrome_browser_field_trials.cc
+@@ -35,6 +35,7 @@
+ #if BUILDFLAG(IS_ANDROID)
+ #include "base/android/background_thread_pool_field_trial.h"
+ #include "base/android/bundle_utils.h"
++#include "base/android/device_info.h"
+ #include "base/task/thread_pool/environment_config.h"
+ #include "build/android_buildflags.h"
+ #include "cc/base/features.h"
+@@ -145,6 +146,25 @@ void ChromeBrowserFieldTrials::RegisterFeatureOverrides(
+   // override in the generic IS_ANDROID block below, guarded by an appropriate
+   // runtime check.
+ 
++  // Helium is a desktop Android build so that extensions work, but it mostly
++  // runs on phones and tablets. The overrides below are meant for laptops: they
++  // remove the tab switcher, force Vulkan with no way back to GL, etc. Other
++  // devices only get the ones that extensions rely on.
++  if (!base::android::device_info::is_desktop()) {
++    // Extensions can only see tabs which have a WebContents.
++    feature_overrides.EnableFeature(features::kWebContentsDiscard);
++    feature_overrides.EnableFeature(chrome::android::kLoadAllTabsAtStartup);
++    // Lets extensions replace the new tab page.
++    feature_overrides.EnableFeature(
++        chrome::android::kChromeNativeUrlOverriding);
++    // Extensions have access to more sites than web pages do, so isolate sites
++    // on devices which have enough memory for it.
++    feature_overrides.EnableFeature(::features::kSitePerProcess);
++    feature_overrides.EnableFeature(
++        features::kSandboxedProcessServiceLimitOnAndroid);
++    return;
++  }
++
+   // Enables media capture (tab+window+screen sharing).
+   // TODO(crbug.com/352187279): Remove when tablet rollout is complete.
+   feature_overrides.EnableFeature(kAndroidMediaPicker);
+--- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
++++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+@@ -1282,7 +1282,7 @@ public abstract class ChromeFeatureList {
+     public static final CachedFlag sEnableAndroidSidePanel =
+             newCachedFlag(
+                     ENABLE_ANDROID_SIDE_PANEL,
+-                    /* defaultValue= */ BuildConfig.IS_DESKTOP_ANDROID,
++                    /* defaultValue= */ false,
+                     // In http://crrev.com/c/7689838, "defaultValueInTests" was set to
+                     // true for testing purposes. Detailed reasons are in that CL's commit message.
+                     //
+--- a/chrome/browser/ntp_tiles/chrome_custom_links_manager_factory.cc
++++ b/chrome/browser/ntp_tiles/chrome_custom_links_manager_factory.cc
+@@ -11,6 +11,7 @@
+ #include "components/ntp_tiles/custom_links_manager_impl.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
++#include "base/android/device_info.h"
+ #include "base/feature_list.h"
+ #include "chrome/browser/flags/android/chrome_feature_list.h"
+ #endif
+@@ -26,7 +27,8 @@ ChromeCustomLinksManagerFactory::NewForProfile(Profile* profile) {
+ #if BUILDFLAG(IS_ANDROID)
+   // The WebUI NTP renders the same desktop-sized grid, so it shares the desktop
+   // storage domain. The native NTP keeps its links in the mobile domain.
+-  if (base::FeatureList::IsEnabled(chrome::android::kUseWebUiNtpAndroid)) {
++  if (base::android::device_info::is_desktop() &&
++      base::FeatureList::IsEnabled(chrome::android::kUseWebUiNtpAndroid)) {
+     max_links = 10;
+   } else {
+     scope = ntp_tiles::CustomLinksScope::kMobile;
+--- a/components/omnibox/browser/autocomplete_classifier.cc
++++ b/components/omnibox/browser/autocomplete_classifier.cc
+@@ -68,7 +68,7 @@ int AutocompleteClassifier::DefaultOmniboxProviders(bool is_low_memory_device) {
+            ? AutocompleteProvider::Type::kRecentlyClosedTabs
+            : AutocompleteProvider::Type::kNone) |
+       AutocompleteProvider::Type::kContextualSearch |
+-#elif !BUILDFLAG(IS_DESKTOP_ANDROID)
++#else
+       AutocompleteProvider::Type::kClipboard |
+       AutocompleteProvider::Type::kMostVisitedSites |
+ #endif
+--- a/components/omnibox/browser/autocomplete_controller.cc
++++ b/components/omnibox/browser/autocomplete_controller.cc
+@@ -126,8 +126,7 @@ using ProviderType = AutocompleteProvider::Type;
+ using OEP = metrics::OmniboxEventProto;
+ 
+ constexpr bool kIsDesktop =
+-    !(BUILDFLAG(IS_IOS) ||
+-      (BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)));
++    !(BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID));
+ constexpr bool is_android = !!BUILDFLAG(IS_ANDROID);
+ 
+ void RecordMlScoreCoverage(size_t matches_with_non_null_scores,
+--- a/components/omnibox/browser/autocomplete_match.cc
++++ b/components/omnibox/browser/autocomplete_match.cc
+@@ -66,7 +66,8 @@
+ #endif
+ 
+ constexpr bool kIsAndroid = BUILDFLAG(IS_ANDROID);
+-constexpr bool kIsDesktopAndroid = BUILDFLAG(IS_DESKTOP_ANDROID);
++// Helium is a desktop Android build, but mostly runs on phones.
++constexpr bool kIsDesktopAndroid = false;
+ constexpr bool kIsDesktop =
+     (!BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)) || kIsDesktopAndroid;
+ 
+--- a/components/omnibox/browser/autocomplete_result.cc
++++ b/components/omnibox/browser/autocomplete_result.cc
+@@ -80,7 +80,8 @@ using AutocompleteMatchType = omnibox::AutocompleteMatchType;
+ namespace {
+ 
+ constexpr bool is_android_any = !!BUILDFLAG(IS_ANDROID);
+-constexpr bool is_android_desktop = !!BUILDFLAG(IS_DESKTOP_ANDROID);
++// Helium is a desktop Android build, but mostly runs on phones.
++constexpr bool is_android_desktop = false;
+ constexpr bool is_android_mobile = is_android_any && !is_android_desktop;
+ constexpr bool is_ios = !!BUILDFLAG(IS_IOS);
+ constexpr bool is_desktop = !(is_android_mobile || is_ios);
+--- a/components/omnibox/browser/zero_suggest_verbatim_match_provider.cc
++++ b/components/omnibox/browser/zero_suggest_verbatim_match_provider.cc
+@@ -28,7 +28,8 @@
+ 
+ namespace {
+ constexpr bool is_android = !!BUILDFLAG(IS_ANDROID);
+-constexpr bool is_desktop_android = !!BUILDFLAG(IS_DESKTOP_ANDROID);
++// Helium is a desktop Android build, but mostly runs on phones.
++constexpr bool is_desktop_android = false;
+ 
+ // Returns whether specific context is eligible for a verbatim match.
+ // Offers verbatim match for:
+--- a/components/webapps/browser/features.cc
++++ b/components/webapps/browser/features.cc
+@@ -27,12 +27,7 @@ BASE_FEATURE(kAlwaysShowInstallDisambiguationDialog,
+ // If enabled, Android will install any eligible page as a DIY WebAPK
+ // instead of downgrading to a shortcut.
+ BASE_FEATURE(kAndroidInstallAnyPageAsDiyAppStopgap,
+-#if BUILDFLAG(IS_DESKTOP_ANDROID)
+-             base::FEATURE_ENABLED_BY_DEFAULT
+-#else
+-             base::FEATURE_DISABLED_BY_DEFAULT
+-#endif
+-);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ // If enabled, InstallableIconFetcher attempts to fetch <origin>/favicon.ico as
+--- a/content/public/common/content_features.cc
++++ b/content/public/common/content_features.cc
+@@ -715,7 +715,7 @@ BASE_FEATURE(kLoadingPredictorLimitPreconnectSocketCount,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kLogJsConsoleMessages,
+-#if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)
++#if BUILDFLAG(IS_ANDROID)
+              base::FEATURE_DISABLED_BY_DEFAULT
+ #else
+              base::FEATURE_ENABLED_BY_DEFAULT
+--- a/third_party/blink/renderer/modules/modules_initializer.cc
++++ b/third_party/blink/renderer/modules/modules_initializer.cc
+@@ -122,7 +122,7 @@
+ namespace blink {
+ namespace {
+ 
+-#if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)
++#if BUILDFLAG(IS_ANDROID)
+ 
+ class SuspendCaptureObserver : public GarbageCollected<SuspendCaptureObserver>,
+                                public Supplement<Page>,
+@@ -163,7 +163,7 @@ class SuspendCaptureObserver : public GarbageCollected<SuspendCaptureObserver>,
+ };
+ 
+ const char SuspendCaptureObserver::kSupplementName[] = "SuspendCaptureObserver";
+-#endif  // BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)
++#endif  // BUILDFLAG(IS_ANDROID)
+ 
+ }  // namespace
+ 
+@@ -380,9 +380,9 @@ void ModulesInitializer::ProvideModulesToPage(
+     const SessionStorageNamespaceId& namespace_id) const {
+   StorageNamespace::ProvideSessionStorageNamespaceTo(page, namespace_id);
+   AudioGraphTracer::ProvideAudioGraphTracerTo(page);
+-#if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)
++#if BUILDFLAG(IS_ANDROID)
+   page.ProvideSupplement(MakeGarbageCollected<SuspendCaptureObserver>(page));
+-#endif  // BUILDFLAG(IS_ANDROID)  && !BUILDFLAG(IS_DESKTOP_ANDROID)
++#endif  // BUILDFLAG(IS_ANDROID)
+ }
+ 
+ void ModulesInitializer::ForceNextWebGLContextCreationToFail() const {
