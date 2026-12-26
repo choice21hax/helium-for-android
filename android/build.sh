@@ -29,6 +29,8 @@ TARGET="${TARGET:-chrome_public_apk}"
 export PATH="$BUILD_DIR/depot_tools:$PATH"
 export DEPOT_TOOLS_UPDATE=0
 export PYTHONDONTWRITEBYTECODE=1
+# Keeps a protobuf installed on the system from overriding Chromium's copy.
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 # Java announces these on stderr, which Chromium's build scripts take for an error
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 

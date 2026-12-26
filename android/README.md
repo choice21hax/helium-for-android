@@ -88,6 +88,8 @@ component updates, the `helium://` scheme, `helium://flags`.
   materials, UI density, toolbar customization, tab pins, split view, hover cards
 - `helium://settings` and `helium://setup`
 - Custom keyboard shortcuts and MRU tab cycling
+- Scanning uploads for a company (Chrome Enterprise content analysis). The scans
+  go through Safe Browsing, so files upload unscanned even if a policy asks.
 - Container tabs. The core is compiled, but nothing can open one yet.
 - Private sync. The engine is compiled, but it has to be set up from the desktop
   settings page.
