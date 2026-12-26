@@ -1,4 +1,5 @@
 use-phone-defaults-on-phones.patch
+reduce-apk-size.patch
 fix-build.patch
 disable-safe-browsing.patch
 disable-google-sign-in.patch

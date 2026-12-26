@@ -1,0 +1,82 @@
+--- a/build/android/gyp/apkbuilder.py
++++ b/build/android/gyp/apkbuilder.py
+@@ -63,9 +63,8 @@ _DEFAULT_ZIP_ALIGNMENT = 4
+ # matches what apksigner does by default).
+ _LIB_PAGE_ALIGNMENT = 0x4000
+ 
+-# Optimize for speed rather than size. Shipped artifacts are built from app
+-# bundles, where bundletool handles compression.
+-_COMPRESS_LEVEL = 1
++# Helium ships this APK directly, so optimize for size rather than build speed.
++_COMPRESS_LEVEL = 9
+ 
+ 
+ def _ParseArgs(args):
+--- a/chrome/android/chrome_public_apk_tmpl.gni
++++ b/chrome/android/chrome_public_apk_tmpl.gni
+@@ -392,6 +392,12 @@ template("chrome_common_apk_or_module_tmpl") {
+       }
+     }
+ 
++    # Helium is installed as a plain APK, so keep the download small: compress
++    # the code and let Android unpack it during installation.
++    if (!_is_bundle) {
++      uncompress_dex = false
++    }
++
+     asset_deps = [ "//chrome/android:chrome_public_non_pak_assets" ]
+     if (defined(invoker.asset_deps)) {
+       asset_deps += invoker.asset_deps
+@@ -533,6 +539,9 @@ template("chrome_common_apk_or_module_tmpl") {
+       }
+     }
+     library_always_compress = []
++    if (!_is_bundle) {
++      library_always_compress += [ ".so" ]
++    }
+     if (defined(invoker.library_always_compress)) {
+       library_always_compress = invoker.library_always_compress
+     }
+--- a/chrome/android/java/AndroidManifest.xml
++++ b/chrome/android/java/AndroidManifest.xml
+@@ -223,6 +223,7 @@ by a child template that "extends" this file.
+         android:roundIcon="@drawable/ic_launcher_round"
+         android:label="{% block application_label %}@string/app_name{% endblock %}"
+         android:memtagMode="async"
++        android:extractNativeLibs="true"
+         android:largeHeap="false"
+         android:manageSpaceActivity="@string/manage_space_activity"
+         android:supportsRtl="true"
+--- a/chrome/android/modules/xr/xr_module.gni
++++ b/chrome/android/modules/xr/xr_module.gni
+@@ -2,15 +2,6 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+-# The XR prebuilt AARs (androidx.xr, impress, ARCore) ship native libs for
+-# every ABI; pick the jni/ subdir that matches the 64-bit target_cpu instead
+-# of hardcoding arm64-v8a, so the x86_64 emulator build packages x86_64 libs.
+-if (target_cpu == "x64") {
+-  _xr_jni_abi = "x86_64"
+-} else {
+-  _xr_jni_abi = "arm64-v8a"
+-}
+-
+ xr_module_desc = {
+   name = "xr"
+   android_manifest =
+@@ -24,11 +15,7 @@ xr_module_desc = {
+     "//third_party/arcore-android-sdk-client:com_google_ar_core_java",
+   ]
+   uses_split = "chrome"
+-  loadable_modules_64_bit = [
+-    "$root_out_dir/obj/third_party/androidx/androidx_xr_arcore_arcore_openxr_java/jni/$_xr_jni_abi/libandroidx.xr.arcore.openxr.so",
+-    "$root_out_dir/obj/third_party/androidx/androidx_xr_runtime_runtime_openxr_java/jni/$_xr_jni_abi/libandroidx.xr.runtime.openxr.so",
+-    "$root_out_dir/obj/third_party/android_deps/com_google_ar_impress_java/jni/$_xr_jni_abi/libimpress_api_jni.so",
+-    "$root_out_dir/obj/third_party/arcore-android-sdk-client/com_google_ar_core_java/jni/$_xr_jni_abi/libarcore_sdk_jni.so",
+-    "$root_out_dir/obj/third_party/arcore-android-sdk-client/com_google_ar_core_java/jni/$_xr_jni_abi/libarcore_sdk_c.so",
+-  ]
++
++  # Helium leaves out the native libraries, which only XR headsets load. They
++  # add about 20 MB to every install.
+ }
