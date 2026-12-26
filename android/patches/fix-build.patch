@@ -37,6 +37,47 @@
    if (turl) {
      template_url_service_->SetUserSelectedDefaultSearchProvider(turl);
    }
+--- a/chrome/browser/component_updater/BUILD.gn
++++ b/chrome/browser/component_updater/BUILD.gn
+@@ -178,6 +178,7 @@ source_set("impl") {
+     "//components/passage_embeddings/core",
+     "//components/permissions",
+     "//components/private_verification_tokens/common:private_verification_tokens_issuer_config",
++    "//components/safe_browsing:buildflags",
+     "//components/safe_browsing/core/common:features",
+     "//components/search",
+     "//components/security_interstitials/content:security_interstitial_page",
+@@ -240,7 +241,6 @@ source_set("impl") {
+     ]
+   }
+ 
+-
+   if (use_minikin_hyphenation) {
+     sources += [ "hyphenation_component_installer.cc" ]
+   }
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -42,6 +42,7 @@
+ #include "components/component_updater/installer_policies/safety_tips_component_installer.h"
+ #include "components/on_device_translation/buildflags/buildflags.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "device/vr/buildflags/buildflags.h"
+ #include "extensions/buildflags/buildflags.h"
+@@ -191,10 +192,9 @@ void RegisterComponentsForUpdate() {
+   RegisterZxcvbnDataComponent(cus);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   RegisterRealTimeUrlChecksAllowlistComponent(cus);
+-#endif  // BUIDLFLAG(IS_ANDROID)
+-
++#endif  // BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+   RegisterCommerceHeuristicsComponent(cus);
+ 
 --- a/chrome/browser/download/chrome_download_manager_delegate.cc
 +++ b/chrome/browser/download/chrome_download_manager_delegate.cc
 @@ -1239,7 +1239,8 @@ bool ChromeDownloadManagerDelegate::ShouldOpenDownload(
@@ -340,6 +381,38 @@
    input_context->metadata_args.emplace(
        segmentation_platform::kEnhancedSafeBrowsingStatus,
        segmentation_platform::processing::ProcessedValue(
+--- a/chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.cc
++++ b/chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.cc
+@@ -23,6 +23,7 @@
+ #include "components/password_manager/core/browser/password_manager_metrics_util.h"
+ #include "components/password_manager/core/browser/password_store/password_form_converters.h"
+ #include "components/password_manager/core/browser/password_store/password_store_interface.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "content/public/browser/web_contents.h"
+ #include "ui/gfx/native_ui_types.h"
+ 
+@@ -80,8 +81,10 @@ AllPasswordsBottomSheetController::AllPasswordsBottomSheetController(
+   driver_ = driver->AsWeakPtr();
+   frame_origin_ = driver_->GetLastCommittedOrigin();
+   client_ = ChromePasswordManagerClient::FromWebContents(web_contents_);
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   password_reuse_detection_manager_client_ =
+       ChromePasswordReuseDetectionManagerClient::FromWebContents(web_contents_);
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ 
+ AllPasswordsBottomSheetController::~AllPasswordsBottomSheetController() {
+@@ -224,7 +227,9 @@ void AllPasswordsBottomSheetController::FillPassword(
+     return;
+   }
+   driver_->FillIntoFocusedField(true, password);
+-  password_reuse_detection_manager_client_->OnPasswordSelected(password);
++  if (password_reuse_detection_manager_client_) {
++    password_reuse_detection_manager_client_->OnPasswordSelected(password);
++  }
+ }
+ 
+ void AllPasswordsBottomSheetController::OnResultFromAllStoresReceived(
 --- a/chrome/browser/profiles/profile_avatar_icon_util.cc
 +++ b/chrome/browser/profiles/profile_avatar_icon_util.cc
 @@ -1043,6 +1043,7 @@ base::DictValue GetDefaultProfileAvatarIconAndLabel(SkColor fill_color,
@@ -431,6 +504,25 @@
  }
  
  notifications::NotificationData EnhancedSafeBrowsingTip::GetNotificationData()
+--- a/chrome/browser/ui/android/tab_contents/chrome_web_contents_view_delegate_android.cc
++++ b/chrome/browser/ui/android/tab_contents/chrome_web_contents_view_delegate_android.cc
+@@ -13,7 +13,6 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/ui/android/context_menu_helper.h"
+-#include "chrome/browser/ui/tab_contents/chrome_web_contents_view_handle_drop.h"
+ #include "components/search_engines/template_url_service.h"
+ #include "components/web_distiller/core/url_constants.h"
+ #include "components/web_distiller/core/web_distiller_features.h"
+@@ -130,7 +129,7 @@ void ChromeWebContentsViewDelegateAndroid::DismissContextMenu() {
+ void ChromeWebContentsViewDelegateAndroid::OnPerformingDrop(
+     const content::DropData& drop_data,
+     DropCompletionCallback callback) {
+-  HandleOnPerformingDrop(web_contents_, drop_data, std::move(callback));
++  std::move(callback).Run(drop_data);
+ }
+ 
+ std::unique_ptr<content::WebContentsViewDelegate> CreateWebContentsViewDelegate(
 --- a/chrome/browser/ui/webui/BUILD.gn
 +++ b/chrome/browser/ui/webui/BUILD.gn
 @@ -45,7 +45,6 @@ source_set("configs") {
@@ -686,3 +778,20 @@
    return true;
  }
  
+--- a/components/signin/public/base/BUILD.gn
++++ b/components/signin/public/base/BUILD.gn
+@@ -276,6 +276,14 @@ component("signin_switches") {
+     "signin_switches.h",
+   ]
+ 
++  # Android UI still reads some of these prefs.
++  if (is_android) {
++    sources += [
++      "signin_pref_names.cc",
++      "signin_pref_names.h",
++    ]
++  }
++
+   deps = [
+     ":signin_buildflags",
+     "//base",
