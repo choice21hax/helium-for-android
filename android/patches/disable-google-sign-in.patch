@@ -1,6 +1,23 @@
 --- a/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/GoogleServicesSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/GoogleServicesSettings.java
-@@ -297,7 +297,8 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
+@@ -132,13 +132,12 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
+                 (ChromeSwitchPreference) findPreference(PREF_USAGE_AND_CRASH_REPORTING);
+         mUsageAndCrashReporting.setOnPreferenceChangeListener(this);
+         mUsageAndCrashReporting.setManagedPreferenceDelegate(mManagedPreferenceDelegate);
+-        // TODO(b/483043192): Add UI for new Metrics Consent settings.
+-        if (mPrivacyPrefManager.shouldUseMetricsChoiceRestructure()) {
+-            mUsageAndCrashReporting.setVisible(false);
+-        }
++        // Helium never sends usage data or crash reports.
++        mUsageAndCrashReporting.setVisible(false);
+ 
+         mUrlKeyedAnonymizedData =
+                 (ChromeSwitchPreference) findPreference(PREF_URL_KEYED_ANONYMIZED_DATA);
++        mUrlKeyedAnonymizedData.setVisible(false);
+         mUrlKeyedAnonymizedData.setOnPreferenceChangeListener(this);
+         mUrlKeyedAnonymizedData.setManagedPreferenceDelegate(mManagedPreferenceDelegate);
+ 
+@@ -297,7 +296,8 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
      }
  
      private static boolean shouldShowAllowSignIn(Profile profile) {
@@ -72,3 +89,16 @@
      }
  
      @Override
+@@ -567,10 +562,8 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
+             throw new IllegalStateException(
+                     "Primary account should exist in the list of accounts when seeding");
+         }
+-        mIdentityMutator.seedAccountsThenReloadAllAccountsWithPrimaryAccount(
+-                accounts, primaryAccountId);
+-        // TODO(crbug.com/365057341): move this logic to the native seed and reload method.
+-        mIdentityManager.refreshAccountInfoIfStale();
++        // Helium has no Google account sign-in, so don't pass the accounts on this device to
++        // native. It doesn't load credentials either, and seeding accounts before that crashes.
+         // Should be called after re-seeding accounts to make sure that we get the new email.
+         maybeUpdateLegacyPrimaryAccountEmail();
+     }

@@ -1,0 +1,58 @@
+--- a/chrome/android/java/res/xml/legal_information_preferences.xml
++++ b/chrome/android/java/res/xml/legal_information_preferences.xml
+@@ -12,16 +12,4 @@ found in the LICENSE file.
+         android:key="open_source_license"
+         android:title="@string/open_source_license_title"
+         app:url="@string/open_source_license_url" />
+-    <org.chromium.chrome.browser.about_settings.HyperlinkPreference
+-        android:key="google_terms_of_service"
+-        android:title="@string/google_terms_of_service_title"
+-        app:url="@string/google_terms_of_service_url" />
+-    <org.chromium.chrome.browser.about_settings.HyperlinkPreference
+-        android:key="chrome_additional_terms_of_service"
+-        android:title="@string/chrome_additional_terms_of_service_title"
+-        app:url="@string/chrome_additional_terms_of_service_url" />
+-    <org.chromium.chrome.browser.about_settings.HyperlinkPreference
+-        android:key="privacy_policy"
+-        android:title="@string/privacy_policy_title"
+-        app:url="@string/google_privacy_policy_url" />
+ </PreferenceScreen>
+--- a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunFlowSequencer.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunFlowSequencer.java
+@@ -271,9 +271,8 @@ public abstract class FirstRunFlowSequencer {
+             // the app's lifetime.
+             return false;
+         }
+-        if (preferLightweightFre
+-                && (FirstRunStatus.shouldSkipWelcomePage()
+-                        || FirstRunStatus.getLightweightFirstRunFlowComplete())) {
++        if (preferLightweightFre) {
++            // The lightweight FRE only asks to accept Google's terms.
+             return false;
+         }
+         return true;
+--- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacyPreferencesManagerImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacyPreferencesManagerImpl.java
+@@ -196,8 +196,8 @@ public class PrivacyPreferencesManagerImpl implements PrivacyPreferencesManager
+ 
+     @Override
+     public boolean isUsageAndCrashReportingPermittedByPolicy() {
+-        return mPrefs.readBoolean(
+-                ChromePreferenceKeys.PRIVACY_METRICS_REPORTING_PERMITTED_BY_POLICY, true);
++        // Helium never sends usage data or crash reports.
++        return false;
+     }
+ 
+     @Override
+--- a/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninFirstRunFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninFirstRunFragment.java
+@@ -369,7 +369,8 @@ public class SigninFirstRunFragment extends Fragment
+     /** Implements {@link FullscreenSigninCoordinator.Delegate}. */
+     @Override
+     public boolean shouldDisplayFooterText() {
+-        return true;
++        // The footer is about Google's terms and usage reporting, which don't apply to Helium.
++        return false;
+     }
+ 
+     @MainThread

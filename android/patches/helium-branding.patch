@@ -316,3 +316,23 @@
 +    <string name="search_widget_title" translatable="false">Helium search</string>
 +    <string name="quick_action_search_widget_title" translatable="false">Helium quick action search</string>
  </resources>
+--- a/chrome/browser/ui/android/signin/java/res/layout/fullscreen_signin_landscape_view.xml
++++ b/chrome/browser/ui/android/signin/java/res/layout/fullscreen_signin_landscape_view.xml
+@@ -37,6 +37,7 @@ found in the LICENSE file.
+             android:layout_gravity="center"
+             android:scaleType="fitCenter"
+             android:adjustViewBounds="true"
++            android:visibility="gone"
+             app:lottie_rawRes="@raw/signin_spin" />
+     </FrameLayout>
+ 
+--- a/chrome/browser/ui/android/signin/java/res/layout/fullscreen_signin_portrait_view.xml
++++ b/chrome/browser/ui/android/signin/java/res/layout/fullscreen_signin_portrait_view.xml
+@@ -60,6 +60,7 @@ found in the LICENSE file.
+                     android:layout_gravity="center"
+                     android:scaleType="fitCenter"
+                     android:adjustViewBounds="true"
++                    android:visibility="gone"
+                     app:lottie_rawRes="@raw/signin_spin" />
+             </FrameLayout>
+ 
