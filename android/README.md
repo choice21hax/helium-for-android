@@ -12,9 +12,10 @@ only what Android needs on top of them:
 | `revision.txt` | Platform part of the Helium version |
 
 > [!WARNING]
-> This port is new. An arm64 APK builds with `LIGHT=1`, but it hasn't been tested
-> on a device yet, so the lists below describe what the code does, not what has
-> been tested.
+> This port is new and hasn't been tested on a real phone. A `LIGHT=1` arm64 APK
+> was run in an Android 12 emulator: it installs, opens, loads a local test page,
+> and uBlock Origin blocks ad scripts on it. Everything else in the lists below
+> describes what the code does, not what has been tested.
 
 ## Building
 Chromium for Android can only be built on x86-64 Linux. Plan for about 100 GB of
@@ -43,6 +44,10 @@ adb install ChromePublic.apk
 The app is called Helium, its package is `net.imput.helium`, and it needs
 Android 10 or newer.
 
+The APK is about 190 MB, because its libraries and code are stored compressed.
+Android unpacks them when it installs the app, which then takes up roughly 450 MB.
+Libraries for VR and AR headsets are left out.
+
 `prepare` can only run once per checkout. Builds don't use PGO.
 
 ## How it works
@@ -70,6 +75,10 @@ component updates, the `helium://` scheme, `helium://flags`.
 - **Extensions on phones.** The mobile toolbar has no room for extension buttons,
   so extension popups (like uBlock Origin's) can't be opened from it. The menu
   leads to `helium://extensions` instead. Tablets have the extensions menu.
+- **Extensions in the background.** Manifest V2 extensions work, which Chromium
+  doesn't support on Android. Background pages that always run, like uBlock
+  Origin's, get a higher priority so that Android is less likely to stop them, and
+  are restarted if it does.
 - **Push notifications.** Android can only wake an app up via Google Play
   services, so Helium's own push server isn't used. Push is off by default and
   has its own toggle that says so.
@@ -95,6 +104,7 @@ component updates, the `helium://` scheme, `helium://flags`.
 - Container tabs. The core is compiled, but nothing can open one yet.
 - Private sync. The engine is compiled, but it has to be set up from the desktop
   settings page.
+- Immersive VR and AR on headsets
 - Page translation, because only macOS has a translation provider
 - Importing from other browsers
 - Detection of network sign-in pages, since Android already does it
