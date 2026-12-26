@@ -19,6 +19,32 @@ from subprocess import run
 
 from _common import ENCODING, add_common_params, get_chromium_version, get_logger
 
+# Large directories that only tests, emulators or benchmarks need. gclient can't
+# skip dependencies that come from CIPD or GCS, so they are removed afterwards.
+ANDROID_UNUSED_DIRS = (
+    'android_webview/tools/cts_archive/cipd',
+    'base/tracing/test/data',
+    'components/variations/test_data/cipd',
+    'testing/libfuzzer/fuzzers/wasm_corpus',
+    'third_party/angle/third_party/VK-GL-CTS',
+    'third_party/blink/web_tests',
+    'third_party/crossbench-web-tests',
+    'third_party/opus/tests/resources',
+    'third_party/robolectric/cipd',
+    'third_party/swiftshader/tests',
+    'third_party/webpagereplay/third_party',
+    'tools/perf/page_sets/maps_perf_test/dataset',
+)
+
+
+def remove_unused(source):
+    """Empties the directories that Android builds don't need, except for GN files"""
+    for name in ANDROID_UNUSED_DIRS:
+        for path in (source / name).rglob('*'):
+            if path.suffix in ('.gn', '.gni') or (path.is_dir() and not path.is_symlink()):
+                continue
+            path.unlink()
+
 
 def checkout(url, revision, destination, environment):
     """Fetch a pinned revision, retaining the parent needed by lastchange."""
@@ -72,6 +98,7 @@ def clone(args):
                                encoding=ENCODING)
     else:
         target_os = 'win' if args.pgo.startswith('win') else args.pgo.split('-')[0]
+        is_android = target_os == 'android'
         targets = ['x64', 'arm64']
         if args.pgo == 'win32':
             targets.append('x86')
@@ -83,13 +110,14 @@ def clone(args):
                 'custom_vars': {
                     'checkout_configuration': 'small',
                     'checkout_pgo_profiles': True,
-                    'checkout_android': False,
+                    'checkout_android': is_android,
                     'checkout_ios': False,
                     'checkout_chromeos': False,
                     'checkout_fuchsia': False,
                 },
             }],
-            'target_os': [target_os],
+            # Android builds also run host tools, which need the Linux sysroot.
+            'target_os': ['android', 'linux'] if is_android else [target_os],
             'target_os_only': True,
             'target_cpu': targets,
             'target_cpu_only': True,
@@ -107,6 +135,8 @@ def clone(args):
         cwd=root,
         env=environment,
         check=True)
+    if args.pgo == 'android' and not args.custom_config:
+        remove_unused(output)
     get_logger().info('source cloning complete')
 
 
@@ -129,7 +159,8 @@ def main():
                             'darwin': 'mac',
                             'win32': 'win64'
                         }[sys.platform],
-                        choices=('linux', 'mac', 'mac-arm', 'win32', 'win64', 'win-arm64'),
+                        choices=('linux', 'mac', 'mac-arm', 'win32', 'win64', 'win-arm64',
+                                 'android'),
                         help='Target platform for dependencies and PGO profiles.')
     parser.add_argument('--dt-commit', help='Override the depot_tools revision from DEPS.')
     add_common_params(parser)

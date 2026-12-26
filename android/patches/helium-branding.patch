@@ -1,0 +1,318 @@
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -119,6 +119,7 @@ if (_is_default_toolchain) {
+       "java/res_base/font/chrome_google_sans_text_medium.xml",
+       "java/res_base/values/values.xml",
+       "java/res_base/xml/network_security_config.xml",
++      "java/res_chromium_base/drawable/helium_app_icon_foreground.xml",
+       "java/res_chromium_base/drawable/themed_app_icon.xml",
+       "java/res_chromium_base/mipmap-hdpi/app_icon.png",
+       "java/res_chromium_base/mipmap-hdpi/layered_app_icon.png",
+@@ -1813,6 +1815,7 @@ if (_is_default_toolchain) {
+   android_resources("chrome_public_apk_base_module_resources") {
+     resource_overlay = true
+     sources = [
++      "java/res_chromium_base/drawable/helium_app_icon_foreground.xml",
+       "java/res_chromium_base/drawable/themed_app_icon.xml",
+       "java/res_chromium_base/mipmap-hdpi/app_icon.png",
+       "java/res_chromium_base/mipmap-hdpi/layered_app_icon.png",
+--- a/chrome/android/java/res/drawable/chrome_logo_24dp.xml
++++ b/chrome/android/java/res/drawable/chrome_logo_24dp.xml
+@@ -1,61 +1,19 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-Copyright 2026 The Chromium Authors
+-Use of this source code is governed by a BSD-style license that can be
+-found in the LICENSE file.
++Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file.
+ -->
++
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:aapt="http://schemas.android.com/aapt"
+     android:width="24dp"
+     android:height="24dp"
+-    android:viewportWidth="24"
+-    android:viewportHeight="24">
+-  <path
+-      android:pathData="M12,17.995C15.314,17.995 18,15.308 18,11.995C18,8.681 15.314,5.995 12,5.995C8.686,5.995 6,8.681 6,11.995C6,15.308 8.686,17.995 12,17.995Z"
+-      android:fillColor="#ffffff"/>
+-  <path
+-      android:pathData="M17.196,15L12.005,23.99C14.111,23.992 16.181,23.439 18.004,22.387C19.829,21.334 21.343,19.819 22.395,17.995C23.447,16.171 24,14.102 23.997,11.996C23.995,9.89 23.438,7.822 22.382,6H12L11.991,6.005C13.045,6.002 14.082,6.276 14.996,6.802C15.91,7.327 16.669,8.084 17.197,8.996C17.725,9.908 18.003,10.944 18.003,11.998C18.003,13.052 17.724,14.088 17.196,15Z">
+-    <aapt:attr name="android:fillColor">
+-      <gradient
+-          android:startX="10.738"
+-          android:startY="23.18"
+-          android:endX="21.02"
+-          android:endY="5.372"
+-          android:type="linear">
+-        <item android:offset="0" android:color="#FFFCC934"/>
+-        <item android:offset="1" android:color="#FFFBBC04"/>
+-      </gradient>
+-    </aapt:attr>
+-  </path>
+-  <path
+-      android:pathData="M6.804,15L1.613,6.01C0.559,7.833 0.003,9.901 0.003,12.007C0.003,14.113 0.557,16.182 1.611,18.005C2.665,19.828 4.18,21.341 6.005,22.392C7.83,23.443 9.9,23.995 12.005,23.991L17.196,15V14.99C16.672,15.905 15.916,16.665 15.004,17.194C14.092,17.723 13.057,18.002 12.003,18.003C10.949,18.004 9.913,17.727 9,17.2C8.087,16.672 7.33,15.914 6.804,15Z">
+-    <aapt:attr name="android:fillColor">
+-      <gradient
+-          android:startX="14.119"
+-          android:startY="20.145"
+-          android:endX="-1.063"
+-          android:endY="11.38"
+-          android:type="linear">
+-        <item android:offset="0" android:color="#FF1E8E3E"/>
+-        <item android:offset="1" android:color="#FF34A853"/>
+-      </gradient>
+-    </aapt:attr>
+-  </path>
+-  <path
+-      android:pathData="M12,16.75C14.623,16.75 16.75,14.623 16.75,12C16.75,9.377 14.623,7.25 12,7.25C9.377,7.25 7.25,9.377 7.25,12C7.25,14.623 9.377,16.75 12,16.75Z"
+-      android:fillColor="#1A73E8"/>
+-  <path
+-      android:pathData="M12,6H22.381C21.33,4.175 19.816,2.66 17.993,1.607C16.169,0.553 14.1,-0.001 11.994,0C9.888,0.001 7.82,0.557 5.997,1.612C4.175,2.667 2.662,4.184 1.613,6.009L6.804,15L6.812,15.005C6.282,14.094 6.002,13.059 6,12.005C5.998,10.95 6.274,9.914 6.8,9.001C7.326,8.088 8.084,7.329 8.997,6.802C9.91,6.275 10.946,5.999 12,6Z">
+-    <aapt:attr name="android:fillColor">
+-      <gradient
+-          android:startX="1.858"
+-          android:startY="7.502"
+-          android:endX="22.153"
+-          android:endY="7.502"
+-          android:type="linear">
+-        <item android:offset="0" android:color="#FFD93025"/>
+-        <item android:offset="1" android:color="#FFEA4335"/>
+-      </gradient>
+-    </aapt:attr>
+-  </path>
++    android:viewportWidth="256"
++    android:viewportHeight="256">
++    <path
++        android:fillColor="#3450D1"
++        android:pathData="M67,0H189A67,67 0,0 1,256 67V189A67,67 0,0 1,189 256H67A67,67 0,0 1,0 189V67A67,67 0,0 1,67 0Z" />
++    <path
++        android:fillColor="#FBFCFF"
++        android:pathData="M145.966 207.813L128 221L110.034 207.813L118.198 144.891L67.4689 183.379L47 174.5L49.4993 152.438L108.391 128L49.4993 103.562L47 81.5L67.4689 72.6214L118.198 111.109L110.034 48.1871L128 35L145.966 48.1871L137.802 111.109L188.531 72.6214L209 81.5L206.501 103.562L147.609 128L206.501 152.438L209 174.5L188.531 183.379L137.802 144.891L145.966 207.813Z" />
+ </vector>
+--- a/chrome/android/java/res/drawable/chrome_logo_on_circular_background.xml
++++ b/chrome/android/java/res/drawable/chrome_logo_on_circular_background.xml
+@@ -1,81 +1,19 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-Copyright 2024 The Chromium Authors
+-Use of this source code is governed by a BSD-style license that can be
+-found in the LICENSE file.
++Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file.
+ -->
+ 
+-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+-    android:viewportWidth="31"
+-    android:viewportHeight="31"
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
+     android:width="31dp"
+-    android:height="31dp">
++    android:height="31dp"
++    android:viewportWidth="256"
++    android:viewportHeight="256">
+     <path
+-        android:pathData="M26.0001 15.1429C26.0001 20.7446 21.459 25.2857 15.8572 25.2857C10.2555 25.2857 5.71436 20.7446 5.71436 15.1429C5.71436 9.54111 10.2555 5 15.8572 5C21.459 5 26.0001 9.54111 26.0001 15.1429Z"
+-        android:fillColor="@android:color/white" />
+-    <group>
+-        <path
+-            android:pathData="M15.9683 19.2531C18.1774 19.2531 19.9683 17.4622 19.9683 15.2531C19.9683 13.0439 18.1774 11.2531 15.9683 11.2531C13.7591 11.2531 11.9683 13.0439 11.9683 15.2531C11.9683 17.4622 13.7591 19.2531 15.9683 19.2531Z"
+-            android:fillColor="@android:color/white" />
+-        <path
+-            android:pathData="M12.5044 17.2539L9.04085 11.2549C8.33856 12.4709 7.9688 13.8504 7.96875 15.2546C7.9687 16.6588 8.33836 18.0383 9.04057 19.2544C9.74278 20.4705 10.7528 21.4802 11.969 22.1821C13.1852 22.884 14.5648 23.2533 15.9691 23.253L19.4326 17.2539V17.2529C19.0818 17.8612 18.577 18.3665 17.9689 18.7178C17.3609 19.0691 16.671 19.2541 15.9688 19.2542C15.2666 19.2543 14.5767 19.0695 13.9685 18.7184C13.3604 18.3672 12.8554 17.8622 12.5044 17.2539Z">
+-            <aapt:attr
+-                name="android:fillColor">
+-                <gradient
+-                    android:startX="16.8345"
+-                    android:startY="22.7533"
+-                    android:endX="9.9071"
+-                    android:endY="10.7548"
+-                    android:tileMode="clamp">
+-                    <item
+-                        android:color="#1E8E3E"
+-                        android:offset="0" />
+-                    <item
+-                        android:color="#34A853"
+-                        android:offset="1" />
+-                </gradient>
+-            </aapt:attr>
+-        </path>
+-        <path
+-            android:pathData="M19.4323 17.2538L15.9687 23.2528C17.373 23.253 18.7525 22.8835 19.9686 22.1814C21.1848 21.4794 22.1946 20.4695 22.8966 19.2533C23.5987 18.0372 23.9681 16.6576 23.9679 15.2534C23.9677 13.8491 23.5977 12.4697 22.8952 11.2538H15.9682L15.9673 11.2543C16.6695 11.254 17.3595 11.4385 17.9678 11.7895C18.576 12.1404 19.0812 12.6453 19.4324 13.2534C19.7836 13.8615 19.9685 14.5514 19.9685 15.2536C19.9685 15.9559 19.7835 16.6457 19.4323 17.2538H19.4323Z">
+-            <aapt:attr
+-                name="android:fillColor">
+-                <gradient
+-                    android:startX="14.8015"
+-                    android:startY="23.274"
+-                    android:endX="21.7289"
+-                    android:endY="11.2755"
+-                    android:tileMode="clamp">
+-                    <item
+-                        android:color="#FCC934"
+-                        android:offset="0" />
+-                    <item
+-                        android:color="#FBBC04"
+-                        android:offset="1" />
+-                </gradient>
+-            </aapt:attr>
+-        </path>
+-        <path
+-            android:pathData="M15.9684 18.4206C17.7173 18.4206 19.1351 17.0028 19.1351 15.2539C19.1351 13.505 17.7173 12.0873 15.9684 12.0873C14.2195 12.0873 12.8018 13.505 12.8018 15.2539C12.8018 17.0028 14.2195 18.4206 15.9684 18.4206Z"
+-            android:fillColor="#1A73E8" />
+-        <path
+-            android:pathData="M15.9682 11.2539H22.8953C22.1933 10.0377 21.1835 9.02774 19.9674 8.32558C18.7514 7.62342 17.3718 7.25381 15.9676 7.25391C14.5634 7.25401 13.1839 7.62381 11.9679 8.32615C10.7519 9.02848 9.74231 10.0386 9.04053 11.2549L12.5041 17.2539L12.505 17.2544C12.1535 16.6464 11.9684 15.9566 11.9682 15.2544C11.9679 14.5521 12.1526 13.8622 12.5037 13.254C12.8547 12.6458 13.3597 12.1407 13.9679 11.7896C14.576 11.4385 15.2659 11.2538 15.9682 11.2539Z">
+-            <aapt:attr
+-                name="android:fillColor">
+-                <gradient
+-                    android:startX="9.04053"
+-                    android:startY="12.2541"
+-                    android:endX="22.8953"
+-                    android:endY="12.2541"
+-                    android:tileMode="clamp">
+-                    <item
+-                        android:color="#D93025"
+-                        android:offset="0" />
+-                    <item
+-                        android:color="#EA4335"
+-                        android:offset="1" />
+-                </gradient>
+-            </aapt:attr>
+-        </path>
+-    </group>
+-</vector>
+\ No newline at end of file
++        android:fillColor="#3450D1"
++        android:pathData="M67,0H189A67,67 0,0 1,256 67V189A67,67 0,0 1,189 256H67A67,67 0,0 1,0 189V67A67,67 0,0 1,67 0Z" />
++    <path
++        android:fillColor="#FBFCFF"
++        android:pathData="M145.966 207.813L128 221L110.034 207.813L118.198 144.891L67.4689 183.379L47 174.5L49.4993 152.438L108.391 128L49.4993 103.562L47 81.5L67.4689 72.6214L118.198 111.109L110.034 48.1871L128 35L145.966 48.1871L137.802 111.109L188.531 72.6214L209 81.5L206.501 103.562L147.609 128L206.501 152.438L209 174.5L188.531 183.379L137.802 144.891L145.966 207.813Z" />
++</vector>
+--- a/chrome/android/java/res/layout/lightweight_fre_tos.xml
++++ b/chrome/android/java/res/layout/lightweight_fre_tos.xml
+@@ -21,7 +21,7 @@ found in the LICENSE file.
+         android:layout_marginStart="24dp"
+         tools:ignore="ContentDescription"
+         android:scaleType="fitCenter"
+-        android:src="@drawable/product_logo_name" />
++        android:src="@mipmap/app_icon" />
+ 
+     <FrameLayout
+         android:id="@+id/lightweight_fre_body"
+--- a/chrome/android/java/res_base/drawable/ic_launcher.xml
++++ b/chrome/android/java/res_base/drawable/ic_launcher.xml
+@@ -6,7 +6,7 @@ found in the LICENSE file.
+ -->
+ 
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" >
+-    <background android:drawable="@android:color/white"/>
+-    <foreground android:drawable="@mipmap/layered_app_icon"/>
++    <background android:drawable="@color/helium_app_icon_background"/>
++    <foreground android:drawable="@drawable/helium_app_icon_foreground"/>
+     <monochrome android:drawable="@drawable/themed_app_icon"/>
+ </adaptive-icon>
+--- a/chrome/android/java/res_base/drawable/ic_launcher_round.xml
++++ b/chrome/android/java/res_base/drawable/ic_launcher_round.xml
+@@ -6,7 +6,7 @@ found in the LICENSE file.
+ -->
+ 
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" >
+-    <background android:drawable="@mipmap/layered_app_icon_background"/>
+-    <foreground android:drawable="@mipmap/layered_app_icon_foreground"/>
++    <background android:drawable="@color/helium_app_icon_background"/>
++    <foreground android:drawable="@drawable/helium_app_icon_foreground"/>
+     <monochrome android:drawable="@drawable/themed_app_icon"/>
+ </adaptive-icon>
+--- a/chrome/android/java/res_base/values/values.xml
++++ b/chrome/android/java/res_base/values/values.xml
+@@ -5,5 +5,6 @@ Use of this source code is governed by a BSD-style license that can be
+ found in the LICENSE file.
+ -->
+ <resources>
++    <color name="helium_app_icon_background">#3450D1</color>
+     <string translatable="false" name="manage_space_activity">org.chromium.chrome.browser.site_settings.ManageSpaceActivity</string>
+ </resources>
+--- /dev/null
++++ b/chrome/android/java/res_chromium_base/drawable/helium_app_icon_foreground.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file.
++-->
++
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="418"
++    android:viewportHeight="418">
++    <group
++        android:translateX="81"
++        android:translateY="81">
++        <path
++            android:fillColor="#FBFCFF"
++            android:pathData="M145.966 207.813L128 221L110.034 207.813L118.198 144.891L67.4689 183.379L47 174.5L49.4993 152.438L108.391 128L49.4993 103.562L47 81.5L67.4689 72.6214L118.198 111.109L110.034 48.1871L128 35L145.966 48.1871L137.802 111.109L188.531 72.6214L209 81.5L206.501 103.562L147.609 128L206.501 152.438L209 174.5L188.531 183.379L137.802 144.891L145.966 207.813Z" />
++    </group>
++</vector>
+--- a/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
++++ b/chrome/android/java/res_chromium_base/drawable/themed_app_icon.xml
+@@ -1,29 +1,20 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-Copyright 2022 The Chromium Authors
+-Use of this source code is governed by a BSD-style license that can be
+-found in the LICENSE file.
++Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file.
+ -->
+ 
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="90dp"
+-    android:height="90dp"
+-    android:viewportWidth="90"
+-    android:viewportHeight="90">
+-    <group>
+-        <clip-path
+-            android:pathData="M27,27h36v36h-36z"/>
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="418"
++    android:viewportHeight="418">
++    <group
++        android:translateX="81"
++        android:translateY="81">
+         <path
+-            android:pathData="M35.7727,42.5589C36.3164,40.5268 37.5153,38.7308 39.1836,37.4494C40.8519,36.168 42.8963,35.4727 44.9999,35.4714H60.2305C58.6975,33.0202 56.5955,30.9753 54.1031,29.5104C51.6106,28.0454 48.8014,27.2038 45.9141,27.0569C43.0267,26.91 40.1466,27.4623 37.5184,28.6667C34.8901,29.8711 32.5914,31.6922 30.8176,33.9752L35.7727,42.5589Z"
+-            android:fillColor="#000000"/>
+-        <path
+-            android:pathData="M47.4717,54.2625C45.4406,54.816 43.2832,54.6793 41.3381,53.8738C39.3931,53.0684 37.7706,51.6398 36.7254,49.8125L36.7163,49.8176L29.0945,36.6162C27.7398,39.171 27.0215,42.0149 27.0005,44.9065C26.9795,47.7982 27.6564,50.6522 28.9739,53.2264C30.2913,55.8006 32.2104,58.0189 34.5682,59.6931C36.926,61.3673 39.6529,62.448 42.5175,62.8433L47.4717,54.2625Z"
+-            android:fillColor="#000000"/>
+-        <path
+-            android:pathData="M51.7725,38.2837C53.2584,39.7712 54.2112,41.7079 54.4828,43.7928C54.7544,45.8777 54.3296,47.9939 53.2744,49.8125L53.2849,49.8185L45.675,62.9999C48.5631,62.8968 51.3837,62.0985 53.8975,60.6728C56.4112,59.2471 58.5439,57.236 60.1147,54.8102C61.6854,52.3844 62.6478,49.6155 62.9202,46.7385C63.1926,43.8614 62.7669,40.9611 61.6793,38.2837H51.7725Z"
+-            android:fillColor="#000000"/>
+-        <path
+-            android:pathData="M45,51.7842C48.7279,51.7842 51.75,48.7621 51.75,45.0342C51.75,41.3063 48.7279,38.2842 45,38.2842C41.2721,38.2842 38.25,41.3063 38.25,45.0342C38.25,48.7621 41.2721,51.7842 45,51.7842Z"
+-            android:fillColor="#000000"/>
++            android:fillColor="#000000"
++            android:pathData="M145.966 207.813L128 221L110.034 207.813L118.198 144.891L67.4689 183.379L47 174.5L49.4993 152.438L108.391 128L49.4993 103.562L47 81.5L67.4689 72.6214L118.198 111.109L110.034 48.1871L128 35L145.966 48.1871L137.802 111.109L188.531 72.6214L209 81.5L206.501 103.562L147.609 128L206.501 152.438L209 174.5L188.531 183.379L137.802 144.891L145.966 207.813Z" />
+     </group>
+ </vector>
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -7,8 +7,8 @@ found in the LICENSE file.
+ 
+ <resources xmlns:android="http://schemas.android.com/apk/res/android">
+     <!-- The application name displayed to the user. -->
+-    <string name="app_name" translatable="false">Chromium</string>
+-    <string name="bookmark_widget_title" translatable="false">Chromium bookmarks</string>
+-    <string name="search_widget_title" translatable="false">Chromium search</string>
+-    <string name="quick_action_search_widget_title" translatable="false">Chromium quick action search</string>
++    <string name="app_name" translatable="false">Helium</string>
++    <string name="bookmark_widget_title" translatable="false">Helium bookmarks</string>
++    <string name="search_widget_title" translatable="false">Helium search</string>
++    <string name="quick_action_search_widget_title" translatable="false">Helium quick action search</string>
+ </resources>

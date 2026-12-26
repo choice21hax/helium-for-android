@@ -1,0 +1,81 @@
+--- a/chrome/android/java/src/org/chromium/chrome/browser/contextualsearch/ContextualSearchFieldTrial.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/contextualsearch/ContextualSearchFieldTrial.java
+@@ -66,6 +66,12 @@ public class ContextualSearchFieldTrial {
+     // --------------------------------------------------------------------------------------------
+ 
+     private static boolean detectEnabled() {
++        // Touch to Search sends the page and the selected text to Google, so only allow it when
++        // it's explicitly enabled with a flag.
++        if (!CommandLine.getInstance().hasSwitch(ChromeSwitches.ENABLE_CONTEXTUAL_SEARCH)) {
++            return false;
++        }
++
+         if (SysUtils.isLowEndDevice()) return false;
+ 
+         // Allow this user-flippable flag to disable the feature.
+--- a/chrome/android/java/src/org/chromium/chrome/browser/init/AsyncInitTaskRunner.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/init/AsyncInitTaskRunner.java
+@@ -38,7 +38,8 @@ public abstract class AsyncInitTaskRunner {
+ 
+     @VisibleForTesting
+     boolean shouldFetchVariationsSeedDuringFirstRun() {
+-        return VersionInfo.isOfficialBuild();
++        // Helium never downloads variations.
++        return false;
+     }
+ 
+     private class FetchSeedTask implements Runnable {
+--- a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
+@@ -178,7 +178,8 @@ public class ConnectivityDetector implements NetworkChangeNotifier.ConnectionTyp
+ 
+         @Override
+         public boolean shouldSkipHttpProbes() {
+-            return false;
++            // Rely on what Android knows about the network instead of asking Google.
++            return true;
+         }
+     }
+ 
+--- a/chrome/browser/feed/android/java/src/org/chromium/chrome/browser/feed/FeedFeatures.java
++++ b/chrome/browser/feed/android/java/src/org/chromium/chrome/browser/feed/FeedFeatures.java
+@@ -5,11 +5,9 @@
+ package org.chromium.chrome.browser.feed;
+ 
+ import org.chromium.base.CommandLine;
+-import org.chromium.base.DeviceInfo;
+ import org.chromium.base.ResettersForTesting;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+-import org.chromium.chrome.browser.preferences.Pref;
+ import org.chromium.chrome.browser.profiles.Profile;
+ import org.chromium.components.prefs.PrefService;
+ import org.chromium.components.user_prefs.UserPrefs;
+@@ -26,13 +24,8 @@ public final class FeedFeatures {
+      *     enterprise policy, or by flag. The value returned should not be cached as it may change.
+      */
+     public static boolean isFeedEnabled(Profile profile) {
+-        return !DeviceInfo.isDesktop()
+-                && FeedServiceBridge.isEnabled()
+-                && isFeedEnabledByDse(profile);
+-    }
+-
+-    private static boolean isFeedEnabledByDse(Profile profile) {
+-        return getPrefService(profile).getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE);
++        // Google Discover isn't available in Helium.
++        return false;
+     }
+ 
+     /**
+--- a/components/feed/core/shared_prefs/pref_names.cc
++++ b/components/feed/core/shared_prefs/pref_names.cc
+@@ -24,7 +24,8 @@ const char kArticlesListVisible[] = "ntp_snippets.list_visible";
+ const char kEnableSnippetsByDse[] = "ntp_snippets_by_dse.enable";
+ 
+ void RegisterFeedSharedProfilePrefs(PrefRegistrySimple* registry) {
+-  registry->RegisterBooleanPref(kEnableSnippets, true);
++  // Google Discover isn't available in Helium.
++  registry->RegisterBooleanPref(kEnableSnippets, false);
+   registry->RegisterBooleanPref(kArticlesListVisible, true);
+   registry->RegisterBooleanPref(kEnableSnippetsByDse, true);
+ }

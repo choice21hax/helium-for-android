@@ -1,0 +1,164 @@
+--- a/chrome/browser/safe_browsing/BUILD.gn
++++ b/chrome/browser/safe_browsing/BUILD.gn
+@@ -125,20 +125,7 @@ static_library("safe_browsing") {
+   # Sources and dependencies added to this block must not depend on anything
+   # requiring safe_browsing_mode != 0.
+   if (is_android) {
+-    deps += [
+-      "//chrome/browser/password_manager/android:utils",
+-      "//chrome/browser/ui/android/safe_browsing",
+-      "//chrome/browser/ui/android/tab_model",
+-      "//components/safe_browsing/android:safe_browsing_api_handler",
+-      "//components/safe_browsing/android:safe_browsing_api_handler_util",
+-    ]
+-
+-    # android/safe_browsing:safe_browsing includes
+-    # chrome/browser/safe_browsing/android/password_protection/password_reuse_controller_android.h
+-    # (password_protection/password_reuse_dialog_view_android.cc) which is
+-    # owned by this target.
+-    allow_circular_includes_from +=
+-        [ "//chrome/browser/ui/android/safe_browsing:safe_browsing" ]
++    deps += [ "//chrome/browser/safe_browsing/android" ]
+   }
+ 
+   if (!is_android) {
+--- a/chrome/browser/sync/BUILD.gn
++++ b/chrome/browser/sync/BUILD.gn
+@@ -255,16 +255,14 @@ source_set("sync") {
+     ]
+     public_deps += [ "//extensions/buildflags" ]
+     deps += [
++      "//chrome/browser/extensions/api/sync_vault_provider",
+       "//extensions/browser",
+       "//extensions/browser/api/storage",
+       "//extensions/common",
+     ]
+   }
+   if (enable_extensions) {
+-    deps += [
+-      "//chrome/browser/extensions/api/sync_vault_provider",
+-      "//chrome/browser/web_applications",
+-    ]
++    deps += [ "//chrome/browser/web_applications" ]
+   }
+   if (is_chromeos) {
+     sources += [
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -45,7 +45,6 @@ source_set("configs") {
+     ":gcm_internals_ui",
+     ":net_export_ui",
+     ":ntp_tiles_internals_ui",
+-    ":onboarding",
+     ":signin_internals_ui",
+     ":webui",
+     "//chrome/browser/actor/ui:actor_overlay",
+@@ -87,7 +86,6 @@ source_set("configs") {
+     "//chrome/browser/ui/webui/regional_capabilities_internals",
+     "//chrome/browser/ui/webui/saved_tab_groups_unsupported",
+     "//chrome/browser/ui/webui/segmentation_internals",
+-    "//chrome/browser/ui/webui/settings:mojo_bindings",
+     "//chrome/browser/ui/webui/subresource_filter",
+     "//chrome/browser/ui/webui/suggest_internals",
+     "//chrome/browser/ui/webui/sync_internals",
+@@ -112,6 +110,7 @@ source_set("configs") {
+ 
+   if (!is_android) {
+     deps += [
++      ":onboarding",
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
+       "//chrome/browser/contextual_cueing/internals",
+       "//chrome/browser/glic/selection",
+@@ -140,6 +139,7 @@ source_set("configs") {
+       "//chrome/browser/ui/webui/password_manager:password_manager_ui",
+       "//chrome/browser/ui/webui/profile_internals",
+       "//chrome/browser/ui/webui/search_engine_choice",
++      "//chrome/browser/ui/webui/settings:mojo_bindings",
+       "//chrome/browser/ui/webui/side_panel/bookmarks",
+       "//chrome/browser/ui/webui/side_panel/comments",
+       "//chrome/browser/ui/webui/side_panel/history",
+@@ -709,35 +709,37 @@ source_set("chrome_web_ui_controller_factory") {
+   }
+ }
+ 
+-source_set("onboarding") {
+-  sources = [
+-    "onboarding/onboarding_handler.cc",
+-    "onboarding/onboarding_page_ui.cc",
+-  ]
+-  public = [
+-    "onboarding/onboarding_handler.h",
+-    "onboarding/onboarding_page_ui.h",
+-  ]
+-  public_deps = [
+-    "//chrome/browser/profiles:profile",
+-    "//chrome/common",
+-    "//components/prefs",
+-    "//content/public/browser",
+-    "//extensions/browser",
+-  ]
+-  deps = [
+-    "//base",
+-    "//chrome/browser:browser_process",
+-    "//chrome/browser/extensions",
+-    "//chrome/browser/profiles",
+-    "//chrome/browser/ui/webui/settings",
+-    "//components/helium_onboarding:generated_resources",
+-    "//components/helium_onboarding:localized_strings",
+-    "//components/helium_services",
+-    "//components/push_messaging",
+-    "//extensions/common",
+-    "//ui/webui",
+-  ]
++if (!is_android) {
++  source_set("onboarding") {
++    sources = [
++      "onboarding/onboarding_handler.cc",
++      "onboarding/onboarding_page_ui.cc",
++    ]
++    public = [
++      "onboarding/onboarding_handler.h",
++      "onboarding/onboarding_page_ui.h",
++    ]
++    public_deps = [
++      "//chrome/browser/profiles:profile",
++      "//chrome/common",
++      "//components/prefs",
++      "//content/public/browser",
++      "//extensions/browser",
++    ]
++    deps = [
++      "//base",
++      "//chrome/browser:browser_process",
++      "//chrome/browser/extensions",
++      "//chrome/browser/profiles",
++      "//chrome/browser/ui/webui/settings",
++      "//components/helium_onboarding:generated_resources",
++      "//components/helium_onboarding:localized_strings",
++      "//components/helium_services",
++      "//components/push_messaging",
++      "//extensions/common",
++      "//ui/webui",
++    ]
++  }
+ }
+ 
+ if (enable_extensions_core) {
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -47,7 +47,6 @@
+ #include "chrome/browser/ui/webui/notebooks_internals/notebooks_internals_ui_config.h"
+ #include "chrome/browser/ui/webui/ntp_tiles_internals_ui.h"
+ #include "chrome/browser/ui/webui/omnibox_internals/omnibox_internals_ui.h"
+-#include "chrome/browser/ui/webui/onboarding/onboarding_page_ui.h"
+ #include "chrome/browser/ui/webui/policy/policy_ui.h"
+ #include "chrome/browser/ui/webui/predictors/predictors_ui.h"
+ #include "chrome/browser/ui/webui/regional_capabilities_internals/regional_capabilities_internals_ui.h"
+@@ -124,6 +123,7 @@
+ #include "chrome/browser/ui/webui/ntp/new_tab_ui.h"
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+ #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
++#include "chrome/browser/ui/webui/onboarding/onboarding_page_ui.h"
+ #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+ #include "chrome/browser/ui/webui/on_device_internals/on_device_internals_ui.h"
+ #include "chrome/browser/ui/webui/organizer_panel/organizer_panel_ui.h"
