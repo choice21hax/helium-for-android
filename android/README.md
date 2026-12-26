@@ -12,8 +12,9 @@ only what Android needs on top of them:
 | `revision.txt` | Platform part of the Helium version |
 
 > [!WARNING]
-> This port is new. No full APK has been built or run on a device yet, so the
-> lists below describe what the code does, not what has been tested.
+> This port is new. An arm64 APK builds with `LIGHT=1`, but it hasn't been tested
+> on a device yet, so the lists below describe what the code does, not what has
+> been tested.
 
 ## Building
 Chromium for Android can only be built on x86-64 Linux. Plan for about 100 GB of
@@ -26,7 +27,8 @@ TARGET_CPU=x64 android/build.sh   # for an emulator
 
 On anything smaller than a build server, set `LIGHT=1`. It skips link-time optimization and
 the V8 context snapshot, which also removes about a third of the build steps. The
-browser has the same features, but may start and run slower.
+browser has the same features, but may start and run slower. A build like this
+took about 7 hours on 4 cores with 16 GB of RAM.
 
 The steps can also run one at a time: `fetch`, `prepare`, `configure`, `compile`.
 The APK ends up in `build/src/out/Android-arm64/apks/ChromePublic.apk`. It's
