@@ -455,6 +455,101 @@
    }
  
    if (!is_android) {
+--- a/chrome/browser/search_engines/template_url_service_factory.cc
++++ b/chrome/browser/search_engines/template_url_service_factory.cc
+@@ -32,6 +32,7 @@
+ #include "components/search_engines/template_url_service.h"
+ #include "content/public/browser/storage_partition.h"
+ #include "rlz/buildflags/buildflags.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/ash/profiles/profile_helper.h"
+@@ -41,6 +42,75 @@
+ #include "components/rlz/rlz_tracker.h"  // nogncheck crbug.com/40147906
+ #endif
+ 
++namespace {
++
++#if BUILDFLAG(IS_ANDROID)
++// Gets the profile's URL loader factory on first use. On Android,
++// HostContentSettingsMap depends on TemplateURLService, and creating the
++// default StoragePartition needs HostContentSettingsMap, so getting it while
++// building TemplateURLService would recurse.
++class LazyURLLoaderFactory : public network::SharedURLLoaderFactory {
++ public:
++  explicit LazyURLLoaderFactory(base::WeakPtr<Profile> profile)
++      : profile_(std::move(profile)) {}
++
++  LazyURLLoaderFactory(const LazyURLLoaderFactory&) = delete;
++  LazyURLLoaderFactory& operator=(const LazyURLLoaderFactory&) = delete;
++
++  // network::SharedURLLoaderFactory:
++  void CreateLoaderAndStart(
++      mojo::PendingReceiver<network::mojom::URLLoader> loader,
++      int32_t request_id,
++      uint32_t options,
++      const network::ResourceRequest& request,
++      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
++      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation)
++      override {
++    // Without a profile, dropping `client` fails the request.
++    if (auto factory = Get()) {
++      factory->CreateLoaderAndStart(std::move(loader), request_id, options,
++                                    request, std::move(client),
++                                    traffic_annotation);
++    }
++  }
++
++  void Clone(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver)
++      override {
++    if (auto factory = Get()) {
++      factory->Clone(std::move(receiver));
++    }
++  }
++
++  std::unique_ptr<network::PendingSharedURLLoaderFactory> Clone() override {
++    auto factory = Get();
++    return factory ? factory->Clone() : nullptr;
++  }
++
++ private:
++  ~LazyURLLoaderFactory() override = default;
++
++  scoped_refptr<network::SharedURLLoaderFactory> Get() {
++    return profile_ ? profile_->GetDefaultStoragePartition()
++                          ->GetURLLoaderFactoryForBrowserProcess()
++                    : nullptr;
++  }
++
++  const base::WeakPtr<Profile> profile_;
++};
++#endif  // BUILDFLAG(IS_ANDROID)
++
++scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory(
++    Profile* profile) {
++#if BUILDFLAG(IS_ANDROID)
++  return base::MakeRefCounted<LazyURLLoaderFactory>(profile->GetWeakPtr());
++#else
++  return profile->GetDefaultStoragePartition()
++      ->GetURLLoaderFactoryForBrowserProcess();
++#endif
++}
++
++}  // namespace
++
+ // static
+ TemplateURLService* TemplateURLServiceFactory::GetForProfile(Profile* profile) {
+   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("loading"),
+@@ -68,7 +138,7 @@ std::unique_ptr<KeyedService> TemplateURLServiceFactory::BuildInstanceFor(
+   Profile* profile = Profile::FromBrowserContext(context);
+   return std::make_unique<TemplateURLService>(
+       CHECK_DEREF(profile->GetPrefs()),
+-      context->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess(),
++      GetURLLoaderFactory(profile),
+       CHECK_DEREF(
+           search_engines::SearchEngineChoiceServiceFactory::GetForProfile(
+               profile)),
 --- a/chrome/browser/sync/BUILD.gn
 +++ b/chrome/browser/sync/BUILD.gn
 @@ -255,16 +255,14 @@ source_set("sync") {
