@@ -1,0 +1,23 @@
+generated/android/48.png chrome/android/java/res_chromium_base/mipmap-mdpi/app_icon.png
+generated/android/72.png chrome/android/java/res_chromium_base/mipmap-hdpi/app_icon.png
+generated/android/96.png chrome/android/java/res_chromium_base/mipmap-xhdpi/app_icon.png
+generated/android/144.png chrome/android/java/res_chromium_base/mipmap-xxhdpi/app_icon.png
+generated/android/192.png chrome/android/java/res_chromium_base/mipmap-xxxhdpi/app_icon.png
+
+generated/android/130.png components/browser_ui/styles/android/java/res_chromium/drawable-mdpi/fre_product_logo.png
+generated/android/194.png components/browser_ui/styles/android/java/res_chromium/drawable-hdpi/fre_product_logo.png
+generated/android/260.png components/browser_ui/styles/android/java/res_chromium/drawable-xhdpi/fre_product_logo.png
+generated/android/390.png components/browser_ui/styles/android/java/res_chromium/drawable-xxhdpi/fre_product_logo.png
+generated/android/520.png components/browser_ui/styles/android/java/res_chromium/drawable-xxxhdpi/fre_product_logo.png
+
+generated/android/24.png chrome/android/java/res/drawable-mdpi/chrome_logo_blue.png
+generated/android/36.png chrome/android/java/res/drawable-hdpi/chrome_logo_blue.png
+generated/android/48.png chrome/android/java/res/drawable-xhdpi/chrome_logo_blue.png
+generated/android/72.png chrome/android/java/res/drawable-xxhdpi/chrome_logo_blue.png
+generated/android/96.png chrome/android/java/res/drawable-xxxhdpi/chrome_logo_blue.png
+
+generated/android/16.png chrome/browser/ui/android/favicon/java/res/drawable-mdpi/chromelogo16.png
+generated/android/24.png chrome/browser/ui/android/favicon/java/res/drawable-hdpi/chromelogo16.png
+generated/android/32.png chrome/browser/ui/android/favicon/java/res/drawable-xhdpi/chromelogo16.png
+generated/android/48.png chrome/browser/ui/android/favicon/java/res/drawable-xxhdpi/chromelogo16.png
+generated/android/64.png chrome/browser/ui/android/favicon/java/res/drawable-xxxhdpi/chromelogo16.png

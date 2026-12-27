@@ -1,0 +1,130 @@
+--- a/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
+@@ -210,6 +210,12 @@ public class IdentityDiscController
+             return;
+         }
+ 
++        // Helium has no Google sign-in, so there is no account to show.
++        if (getSignedInAccountInfo() == null) {
++            mButtonData.setCanShow(false);
++            return;
++        }
++
+         ensureProfileDataCache(mProfile);
+         final @Nullable CoreAccountId accountId = AccountInfo.getIdFrom(getSignedInAccountInfo());
+         final @Nullable DisplayableProfileData profileData =
+--- a/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/GoogleServicesSettings.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/GoogleServicesSettings.java
+@@ -132,13 +132,12 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
+                 (ChromeSwitchPreference) findPreference(PREF_USAGE_AND_CRASH_REPORTING);
+         mUsageAndCrashReporting.setOnPreferenceChangeListener(this);
+         mUsageAndCrashReporting.setManagedPreferenceDelegate(mManagedPreferenceDelegate);
+-        // TODO(b/483043192): Add UI for new Metrics Consent settings.
+-        if (mPrivacyPrefManager.shouldUseMetricsChoiceRestructure()) {
+-            mUsageAndCrashReporting.setVisible(false);
+-        }
++        // Helium never sends usage data or crash reports.
++        mUsageAndCrashReporting.setVisible(false);
+ 
+         mUrlKeyedAnonymizedData =
+                 (ChromeSwitchPreference) findPreference(PREF_URL_KEYED_ANONYMIZED_DATA);
++        mUrlKeyedAnonymizedData.setVisible(false);
+         mUrlKeyedAnonymizedData.setOnPreferenceChangeListener(this);
+         mUrlKeyedAnonymizedData.setManagedPreferenceDelegate(mManagedPreferenceDelegate);
+ 
+@@ -297,7 +296,8 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
+     }
+ 
+     private static boolean shouldShowAllowSignIn(Profile profile) {
+-        return !profile.isChild();
++        // Helium has no Google account sign-in.
++        return false;
+     }
+ 
+     private static boolean shouldShowContextualSearch() {
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -202,6 +202,7 @@
+ #include "components/sessions/core/session_id_generator.h"
+ #include "components/sharing_message/sharing_sync_preference.h"
+ #include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
++#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/signin/public/base/signin_prefs.h"
+ #include "components/signin/public/identity_manager/identity_manager.h"
+ #include "components/site_engagement/content/site_engagement_service.h"
+@@ -2206,8 +2207,18 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+   PushMessagingUnsubscribedEntry::RegisterProfilePrefs(registry);
+   QuietNotificationPermissionUiState::RegisterProfilePrefs(registry);
+   regional_capabilities::prefs::RegisterProfilePrefs(registry);
+-  browser_shortcuts::prefs::RegisterProfilePrefs(registry);
+   RegisterBrowserUserPrefs(registry);
++#if BUILDFLAG(IS_ANDROID)
++  // Sign-in and its prefs are gone, but Android UI still reads these from Java,
++  // and reading a pref that isn't registered is a crash.
++  registry->RegisterBooleanPref(prefs::kSigninAllowed, false);
++  registry->RegisterStringPref(prefs::kGoogleServicesLastSyncingUsername,
++                               std::string());
++  registry->RegisterIntegerPref(prefs::kHistorySyncSuccessiveDeclineCount, 0);
++  registry->RegisterInt64Pref(prefs::kHistorySyncLastDeclinedTimestamp, 0);
++#else
++  browser_shortcuts::prefs::RegisterProfilePrefs(registry);
++#endif  // BUILDFLAG(IS_ANDROID)
+   registry->RegisterBooleanPref(prefs::kRestrictYouTubeCookiesDeletion, false);
+   RegisterGeminiSettingsPrefs(registry);
+   registry->RegisterIntegerPref(prefs::kVoiceTypingSettings, 0);
+--- a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
++++ b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
+@@ -15,7 +15,6 @@ import org.jni_zero.NativeMethods;
+ 
+ import org.chromium.base.Callback;
+ import org.chromium.base.CallbackUtils;
+-import org.chromium.base.ContextUtils;
+ import org.chromium.base.Log;
+ import org.chromium.base.ObserverList;
+ import org.chromium.base.ThreadUtils;
+@@ -27,7 +26,6 @@ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.chrome.browser.preferences.Pref;
+-import org.chromium.components.externalauth.ExternalAuthUtils;
+ import org.chromium.components.prefs.PrefChangeRegistrar;
+ import org.chromium.components.prefs.PrefService;
+ import org.chromium.components.signin.AccountManagerFacade;
+@@ -246,11 +244,8 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
+ 
+     @Override
+     public boolean isSigninSupported(boolean requireUpdatedPlayServices) {
+-        if (requireUpdatedPlayServices) {
+-            return ExternalAuthUtils.getInstance().canUseGooglePlayServices();
+-        }
+-        return !ExternalAuthUtils.getInstance()
+-                .isGooglePlayServicesMissing(ContextUtils.getApplicationContext());
++        // Helium has no Google account sign-in.
++        return false;
+     }
+ 
+     @Override
+@@ -567,10 +562,8 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
+             throw new IllegalStateException(
+                     "Primary account should exist in the list of accounts when seeding");
+         }
+-        mIdentityMutator.seedAccountsThenReloadAllAccountsWithPrimaryAccount(
+-                accounts, primaryAccountId);
+-        // TODO(crbug.com/365057341): move this logic to the native seed and reload method.
+-        mIdentityManager.refreshAccountInfoIfStale();
++        // Helium has no Google account sign-in, so don't pass the accounts on this device to
++        // native. It doesn't load credentials either, and seeding accounts before that crashes.
+         // Should be called after re-seeding accounts to make sure that we get the new email.
+         maybeUpdateLegacyPrimaryAccountEmail();
+     }
+--- a/components/signin/public/base/signin_switches.cc
++++ b/components/signin/public/base/signin_switches.cc
+@@ -915,7 +915,7 @@ BASE_FEATURE(kSigninInterceptGraphicUpdate, base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+ 
+ #if BUILDFLAG(IS_ANDROID)
+-BASE_FEATURE(kSigninLevelUpButton, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kSigninLevelUpButton, base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

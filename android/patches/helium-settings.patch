@@ -1,0 +1,631 @@
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -431,6 +432,7 @@ if (_is_default_toolchain) {
+       "//chrome/browser/fullscreen/android:java",
+       "//chrome/browser/gesturenav/android:java",
+       "//chrome/browser/gsa:java",
++      "//chrome/browser/helium/android:java",
+       "//chrome/browser/history:features_java",
+       "//chrome/browser/history:java",
+       "//chrome/browser/history_clusters:java",
+--- a/chrome/android/chrome_java_resources.gni
++++ b/chrome/android/chrome_java_resources.gni
+@@ -531,6 +531,7 @@ chrome_java_resources = [
+   "java/res/layout/gesture_user_education_iph_layout.xml",
+   "java/res/layout/google_wallet_widget.xml",
+   "java/res/layout/hats_survey_container.xml",
++  "java/res/layout/helium_services_origin_dialog.xml",
+   "java/res/layout/history_clear_browsing_data_header.xml",
+   "java/res/layout/history_filter_chips.xml",
+   "java/res/layout/history_item_view.xml",
+@@ -667,6 +668,7 @@ chrome_java_resources = [
+   "java/res/xml/developer_preferences.xml",
+   "java/res/xml/do_not_track_preferences.xml",
+   "java/res/xml/google_services_preferences.xml",
++  "java/res/xml/helium_preferences.xml",
+   "java/res/xml/homepage_preferences.xml",
+   "java/res/xml/legal_information_preferences.xml",
+   "java/res/xml/main_preferences.xml",
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -740,6 +740,7 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/gesturenav/SideSlideLayout.java",
+   "java/src/org/chromium/chrome/browser/gesturenav/TabbedSheetDelegate.java",
+   "java/src/org/chromium/chrome/browser/handoff/HandoffController.java",
++  "java/src/org/chromium/chrome/browser/helium/HeliumSettings.java",
+   "java/src/org/chromium/chrome/browser/history/AppHistoryInfoHeaderPref.java",
+   "java/src/org/chromium/chrome/browser/history/AppHistoryUmaRecorder.java",
+   "java/src/org/chromium/chrome/browser/history/AppSpecificHistoryIphController.java",
+--- /dev/null
++++ b/chrome/android/java/res/layout/helium_services_origin_dialog.xml
+@@ -0,0 +1,38 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file.
++-->
++
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical"
++    android:paddingHorizontal="24dp"
++    android:paddingTop="16dp">
++
++    <TextView
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:labelFor="@+id/helium_services_origin_input"
++        android:text="@string/helium_services_origin_warning"
++        android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
++
++    <EditText
++        android:id="@id/helium_services_origin_input"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:hint="@string/helium_services_origin_hint"
++        android:minHeight="48dp"
++        android:singleLine="true" />
++
++    <TextView
++        android:id="@+id/helium_services_origin_error"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:accessibilityLiveRegion="polite"
++        android:text="@string/helium_services_origin_invalid"
++        android:textAppearance="@style/TextAppearance.ErrorCaption"
++        android:visibility="gone" />
++</LinearLayout>
+--- /dev/null
++++ b/chrome/android/java/res/xml/helium_preferences.xml
+@@ -0,0 +1,68 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file.
++-->
++
++<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory
++        android:key="services_section"
++        android:title="@string/helium_services_section_title" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="services"
++        android:persistent="false"
++        android:title="@string/helium_services_title"
++        android:summary="@string/helium_services_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="services_ext_proxy"
++        android:persistent="false"
++        android:title="@string/helium_services_ext_proxy_title"
++        android:summary="@string/helium_services_ext_proxy_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="services_bangs"
++        android:persistent="false"
++        android:title="@string/helium_services_bangs_title"
++        android:summary="@string/helium_services_bangs_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="services_ublock_assets"
++        android:persistent="false"
++        android:title="@string/helium_services_ublock_assets_title"
++        android:summary="@string/helium_services_ublock_assets_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="services_updates"
++        android:persistent="false"
++        android:title="@string/helium_services_updates_title"
++        android:summary="@string/helium_services_updates_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="services_origin"
++        android:persistent="false"
++        android:title="@string/helium_services_origin_title"
++        android:summary="@string/helium_services_origin_summary" />
++
++    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory
++        android:key="privacy_section"
++        android:title="@string/helium_privacy_section_title" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="noise"
++        android:persistent="false"
++        android:title="@string/helium_noise_title"
++        android:summary="@string/helium_noise_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="gpc"
++        android:persistent="false"
++        android:title="@string/helium_gpc_title"
++        android:summary="@string/helium_gpc_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="protected_content"
++        android:persistent="false"
++        android:title="@string/helium_protected_content_title"
++        android:summary="@string/helium_protected_content_summary" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="web_push"
++        android:persistent="false"
++        android:title="@string/helium_web_push_title"
++        android:summary="@string/helium_web_push_summary" />
++
++</PreferenceScreen>
+--- a/chrome/android/java/res/xml/main_preferences.xml
++++ b/chrome/android/java/res/xml/main_preferences.xml
+@@ -45,6 +45,11 @@ found in the LICENSE file.
+         android:key="privacy"
+         android:order="8"
+         android:title="@string/prefs_privacy_security"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.helium.HeliumSettings"
++        android:key="helium"
++        android:order="8"
++        android:title="@string/helium_settings_title"/>
+     <org.chromium.components.browser_ui.settings.ChromeBasePreference
+         android:fragment="org.chromium.chrome.browser.safety_hub.SafetyHubFragment"
+         android:key="safety_hub"
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/helium/HeliumSettings.java
+@@ -0,0 +1,173 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++package org.chromium.chrome.browser.helium;
++
++import android.os.Bundle;
++import android.text.InputType;
++import android.text.TextUtils;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.widget.EditText;
++import android.widget.TextView;
++
++import androidx.appcompat.app.AlertDialog;
++
++import org.chromium.base.supplier.MonotonicObservableSupplier;
++import org.chromium.base.supplier.ObservableSuppliers;
++import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.preferences.Pref;
++import org.chromium.chrome.browser.prefs.LocalStatePrefs;
++import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
++import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
++import org.chromium.components.browser_ui.settings.ChromeBasePreference;
++import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
++import org.chromium.components.browser_ui.settings.SettingsFragment;
++import org.chromium.components.browser_ui.settings.SettingsUtils;
++import org.chromium.components.prefs.PrefService;
++import org.chromium.components.user_prefs.UserPrefs;
++
++/**
++ * Settings for features that only exist in Helium. Desktop has these in chrome://settings and in
++ * onboarding, neither of which exists on Android.
++ */
++@NullMarked
++public class HeliumSettings extends ChromeBaseSettingsFragment {
++    // Must match keys in helium_preferences.xml.
++    private static final String PREF_SERVICES = "services";
++    private static final String PREF_EXT_PROXY = "services_ext_proxy";
++    private static final String PREF_BANGS = "services_bangs";
++    private static final String PREF_UBLOCK_ASSETS = "services_ublock_assets";
++    private static final String PREF_UPDATES = "services_updates";
++    private static final String PREF_ORIGIN = "services_origin";
++    private static final String PREF_NOISE = "noise";
++    private static final String PREF_GPC = "gpc";
++    private static final String PREF_PROTECTED_CONTENT = "protected_content";
++    private static final String PREF_WEB_PUSH = "web_push";
++
++    /** Preferences which do nothing unless Helium services are allowed. */
++    private static final String[] SERVICE_PREFS = {
++        PREF_EXT_PROXY, PREF_BANGS, PREF_UBLOCK_ASSETS, PREF_UPDATES, PREF_ORIGIN
++    };
++
++    private final SettableMonotonicObservableSupplier<String> mPageTitle =
++            ObservableSuppliers.createMonotonic();
++
++    @Override
++    public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
++        SettingsUtils.addPreferencesFromResource(this, R.xml.helium_preferences);
++        mPageTitle.set(getString(R.string.helium_settings_title));
++
++        ChromeSwitchPreference services = findPreference(PREF_SERVICES);
++        services.setChecked(HeliumServicesBridge.areServicesAllowed(getProfile()));
++        services.setOnPreferenceChangeListener(
++                (preference, newValue) -> {
++                    HeliumServicesBridge.setServicesAllowed(getProfile(), (boolean) newValue);
++                    updateServicesState();
++                    return true;
++                });
++
++        PrefService prefs = UserPrefs.get(getProfile());
++        bindSwitch(PREF_EXT_PROXY, prefs, Pref.HELIUM_EXT_PROXY_ENABLED);
++        bindSwitch(PREF_BANGS, prefs, Pref.HELIUM_BANGS_ENABLED);
++        bindSwitch(PREF_UBLOCK_ASSETS, prefs, Pref.HELIUM_U_BLOCK_ASSETS_ENABLED);
++        bindSwitch(PREF_UPDATES, prefs, Pref.HELIUM_UPDATE_FETCHING_ENABLED);
++        bindSwitch(PREF_NOISE, prefs, Pref.HELIUM_NOISE_ENABLED);
++        bindSwitch(PREF_GPC, prefs, Pref.HELIUM_GLOBAL_PRIVACY_CONTROL);
++        bindSwitch(PREF_WEB_PUSH, prefs, Pref.HELIUM_WEB_PUSH_ENABLED);
++        bindSwitch(
++                PREF_PROTECTED_CONTENT,
++                LocalStatePrefs.get(),
++                Pref.HELIUM_PROTECTED_CONTENT_ENABLED);
++
++        ChromeBasePreference origin = findPreference(PREF_ORIGIN);
++        origin.setOnPreferenceClickListener(
++                preference -> {
++                    showOriginDialog();
++                    return true;
++                });
++
++        updateServicesState();
++    }
++
++    private void bindSwitch(String key, PrefService prefs, String prefName) {
++        ChromeSwitchPreference preference = findPreference(key);
++        preference.setChecked(prefs.getBoolean(prefName));
++        preference.setOnPreferenceChangeListener(
++                (unused, newValue) -> {
++                    prefs.setBoolean(prefName, (boolean) newValue);
++                    return true;
++                });
++    }
++
++    private void updateServicesState() {
++        boolean allowed = HeliumServicesBridge.areServicesAllowed(getProfile());
++        for (String key : SERVICE_PREFS) {
++            findPreference(key).setEnabled(allowed);
++        }
++        findPreference(PREF_SERVICES)
++                .setSummary(
++                        HeliumServicesBridge.hasPendingChanges(getProfile())
++                                ? R.string.helium_services_pending_summary
++                                : R.string.helium_services_summary);
++
++        String origin = UserPrefs.get(getProfile()).getString(Pref.HELIUM_SERVICES_ORIGIN);
++        findPreference(PREF_ORIGIN)
++                .setSummary(
++                        TextUtils.isEmpty(origin)
++                                ? getString(R.string.helium_services_origin_summary)
++                                : origin);
++    }
++
++    private void showOriginDialog() {
++        PrefService prefs = UserPrefs.get(getProfile());
++        View view =
++                LayoutInflater.from(requireContext())
++                        .inflate(R.layout.helium_services_origin_dialog, null);
++        TextView error = view.findViewById(R.id.helium_services_origin_error);
++        EditText input = view.findViewById(R.id.helium_services_origin_input);
++        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
++        input.setText(prefs.getString(Pref.HELIUM_SERVICES_ORIGIN));
++
++        AlertDialog dialog =
++                new AlertDialog.Builder(
++                                requireContext(), R.style.ThemeOverlay_BrowserUI_AlertDialog)
++                        .setTitle(R.string.helium_services_origin_title)
++                        .setView(view)
++                        .setPositiveButton(R.string.ok, null)
++                        .setNegativeButton(R.string.cancel, null)
++                        .create();
++        dialog.show();
++        // Set the listener directly on the button so that the dialog stays open on errors.
++        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
++                .setOnClickListener(
++                        unused -> {
++                            String origin = input.getText().toString().trim();
++                            if (!origin.isEmpty() && !HeliumServicesBridge.isValidOrigin(origin)) {
++                                error.setVisibility(View.VISIBLE);
++                                return;
++                            }
++                            prefs.setString(Pref.HELIUM_SERVICES_ORIGIN, origin);
++                            updateServicesState();
++                            dialog.dismiss();
++                        });
++    }
++
++    @Override
++    public MonotonicObservableSupplier<String> getPageTitle() {
++        return mPageTitle;
++    }
++
++    @Override
++    public @SettingsFragment.AnimationType int getAnimationType() {
++        return SettingsFragment.AnimationType.PROPERTY;
++    }
++
++    public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
++            new ChromeBaseSearchIndexProvider(
++                    HeliumSettings.class.getName(), R.xml.helium_preferences);
++}
+--- a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
+@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.download.settings.DownloadSettings;
+ import org.chromium.chrome.browser.glic.actor_login.GlicActorLoginPermissionsFragment;
+ import org.chromium.chrome.browser.glic.settings.GlicNavigationUtils;
+ import org.chromium.chrome.browser.glic.settings.GlicSettings;
++import org.chromium.chrome.browser.helium.HeliumSettings;
+ import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
+ import org.chromium.chrome.browser.image_descriptions.ImageDescriptionsSettings;
+ import org.chromium.chrome.browser.language.settings.AlwaysTranslateListFragment;
+@@ -306,6 +307,7 @@ public class SettingsFragmentRegistry {
+                                     : settingsUrlForPath(THIRD_PARTY_COOKIES_CATEGORY_PATH);
+                         });
+         registerMapping("/doNotTrack", DoNotTrackSettings.class);
++        registerMapping("/helium", HeliumSettings.class);
+         registerMapping("/preloadPages", PreloadPagesSettingsFragment.class);
+         registerMapping("/preloadPages/standard", StandardPreloadingSettingsFragment.class);
+         registerMapping("/preloadPages/extended", ExtendedPreloadingSettingsFragment.class);
+--- a/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java
+@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.commerce.PriceNotificationSettingsFragment;
+ import org.chromium.chrome.browser.contextualsearch.ContextualSearchSettingsFragment;
+ import org.chromium.chrome.browser.download.settings.DownloadSettings;
+ import org.chromium.chrome.browser.glic.settings.GlicSettings;
++import org.chromium.chrome.browser.helium.HeliumSettings;
+ import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
+ import org.chromium.chrome.browser.image_descriptions.ImageDescriptionsSettings;
+ import org.chromium.chrome.browser.language.settings.LanguageSettings;
+@@ -93,6 +94,7 @@ public final class SearchIndexProviderRegistry {
+                     GlicSettings.SEARCH_INDEX_DATA_PROVIDER,
+                     DoNotTrackSettings.SEARCH_INDEX_DATA_PROVIDER,
+                     UniversalOptOutSettings.SEARCH_INDEX_DATA_PROVIDER,
++                    HeliumSettings.SEARCH_INDEX_DATA_PROVIDER,
+                     HomepageSettings.SEARCH_INDEX_DATA_PROVIDER,
+                     LegalInformationSettings.SEARCH_INDEX_DATA_PROVIDER,
+                     OnStartupSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1534,6 +1534,7 @@ source_set("core") {
+       "//chrome/browser/finds/core",
+       "//chrome/browser/flags:flags_android",
+       "//chrome/browser/incognito:jni_headers",
++      "//chrome/browser/helium/android",
+       "//chrome/browser/notifications/chime/android",
+       "//chrome/browser/offline_pages",
+       "//chrome/browser/offline_pages:impl",
+--- /dev/null
++++ b/chrome/browser/helium/android/BUILD.gn
+@@ -0,0 +1,35 @@
++# Copyright 2026 The Helium Authors
++# You can use, redistribute, and/or modify this source code under
++# the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++import("//build/config/android/rules.gni")
++import("//third_party/jni_zero/jni_zero.gni")
++
++generate_jni("jni_headers") {
++  sources = [ "java/src/org/chromium/chrome/browser/helium/HeliumServicesBridge.java" ]
++}
++
++source_set("android") {
++  sources = [ "helium_services_bridge.cc" ]
++
++  deps = [
++    ":jni_headers",
++    "//base",
++    "//chrome/browser/profiles:profile",
++    "//components/helium_services",
++    "//components/prefs",
++  ]
++}
++
++android_library("java") {
++  sources = [ "java/src/org/chromium/chrome/browser/helium/HeliumServicesBridge.java" ]
++
++  deps = [
++    "//base:base_java",
++    "//build/android:build_java",
++    "//chrome/browser/profiles/android:java",
++    "//third_party/jni_zero:jni_zero_java",
++  ]
++
++  srcjar_deps = [ ":jni_headers" ]
++}
+--- /dev/null
++++ b/chrome/browser/helium/android/helium_services_bridge.cc
+@@ -0,0 +1,46 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#include <string>
++
++#include "base/android/jni_string.h"
++#include "chrome/browser/profiles/profile.h"
++#include "components/helium_services/helium_services_helpers.h"
++#include "components/helium_services/pref_names.h"
++#include "components/helium_services/schema.h"
++#include "components/prefs/pref_service.h"
++
++// Must come after headers that provide symbols used by @JniType.
++#include "chrome/browser/helium/android/jni_headers/HeliumServicesBridge_jni.h"
++
++namespace helium {
++
++static bool JNI_HeliumServicesBridge_AreServicesAllowed(Profile* profile) {
++  return ShouldAccessServices(*profile->GetPrefs());
++}
++
++static void JNI_HeliumServicesBridge_SetServicesAllowed(Profile* profile,
++                                                        bool allowed) {
++  PrefService& prefs = *profile->GetPrefs();
++  if (allowed) {
++    // Accept the schema first: observers react to the prefs set below.
++    AcceptCurrentSchema(prefs);
++    prefs.SetBoolean(prefs::kHeliumServicesConsented, true);
++  }
++  prefs.SetBoolean(prefs::kHeliumServicesEnabled, allowed);
++}
++
++static bool JNI_HeliumServicesBridge_HasPendingChanges(Profile* profile) {
++  const PrefService& prefs = *profile->GetPrefs();
++  return ShouldAccessServices(prefs) &&
++         !HasAcceptedSchema(prefs, kHeliumCurrentSchemaVersion);
++}
++
++static bool JNI_HeliumServicesBridge_IsValidOrigin(const std::string& url) {
++  return GetValidUserOverridenURL(url).has_value();
++}
++
++}  // namespace helium
++
++DEFINE_JNI(HeliumServicesBridge)
+--- /dev/null
++++ b/chrome/browser/helium/android/java/src/org/chromium/chrome/browser/helium/HeliumServicesBridge.java
+@@ -0,0 +1,53 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++package org.chromium.chrome.browser.helium;
++
++import org.jni_zero.JNINamespace;
++import org.jni_zero.JniType;
++import org.jni_zero.NativeMethods;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.browser.profiles.Profile;
++
++/** Lets Android UI read and change the user's consent to Helium services. */
++@JNINamespace("helium")
++@NullMarked
++public final class HeliumServicesBridge {
++    private HeliumServicesBridge() {}
++
++    /** Returns whether Helium services are enabled and the user has consented to them. */
++    public static boolean areServicesAllowed(Profile profile) {
++        return HeliumServicesBridgeJni.get().areServicesAllowed(profile);
++    }
++
++    /**
++     * Allows or forbids connections to Helium services. Allowing them records consent to everything
++     * the services currently do, just like completing onboarding on desktop.
++     */
++    public static void setServicesAllowed(Profile profile, boolean allowed) {
++        HeliumServicesBridgeJni.get().setServicesAllowed(profile, allowed);
++    }
++
++    /** Returns whether services have changed in a way which the user hasn't accepted yet. */
++    public static boolean hasPendingChanges(Profile profile) {
++        return HeliumServicesBridgeJni.get().hasPendingChanges(profile);
++    }
++
++    /** Returns whether Helium services can be hosted at the given URL. */
++    public static boolean isValidOrigin(String url) {
++        return HeliumServicesBridgeJni.get().isValidOrigin(url);
++    }
++
++    @NativeMethods
++    interface Natives {
++        boolean areServicesAllowed(@JniType("Profile*") Profile profile);
++
++        void setServicesAllowed(@JniType("Profile*") Profile profile, boolean allowed);
++
++        boolean hasPendingChanges(@JniType("Profile*") Profile profile);
++
++        boolean isValidOrigin(@JniType("std::string") String url);
++    }
++}
+--- a/chrome/browser/preferences/BUILD.gn
++++ b/chrome/browser/preferences/BUILD.gn
+@@ -61,6 +61,7 @@ java_cpp_strings("java_pref_names_srcjar") {
+     "//components/enterprise/browser/reporting/common_pref_names.cc",
+     "//components/feed/core/common/pref_names.cc",
+     "//components/feed/core/shared_prefs/pref_names.cc",
++    "//components/helium_services/pref_names.h",
+     "//components/history/core/common/pref_names.cc",
+     "//components/language/core/browser/pref_names.h",
+     "//components/metrics/metrics_profile_pref_names.h",
+--- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
++++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -1144,6 +1144,89 @@ For more settings that use data to improve your Chrome experience, go to <ph nam
+       <message name="IDS_CONTEXTUAL_SEARCH_CALLOUT_IPH" desc="Text shown on in-product-help bubble to inform a user that dragging up on the panel will expand it, opening the latest search results for the currently selected text.">
+         Drag up to see search results
+       </message>
++      <!-- Helium settings -->
++      <message name="IDS_HELIUM_SETTINGS_TITLE" desc="Title of the settings screen for features specific to the Helium browser. Helium is a product name.">
++        Helium
++      </message>
++      <message name="IDS_HELIUM_SERVICES_SECTION_TITLE" desc="Title of the settings section that controls connections to Helium services.">
++        Helium services
++      </message>
++      <message name="IDS_HELIUM_SERVICES_TITLE" desc="Global toggle for enabling or disabling all Helium services.">
++        Allow connecting to Helium services
++      </message>
++      <message name="IDS_HELIUM_SERVICES_SUMMARY" desc="Description of the global toggle for Helium services.">
++        When enabled, Helium will be able to connect to anonymous web services to provide additional functionality. When disabled, additional features will not work.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_PENDING_SUMMARY" desc="Description of the global toggle for Helium services, shown when the services gained features that the user has not agreed to yet.">
++        Helium services have new features. Turn this off and on again to allow them.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_EXT_PROXY_TITLE" desc="Toggle for downloading and updating extensions via a proxy.">
++        Proxy extension downloads and updates
++      </message>
++      <message name="IDS_HELIUM_SERVICES_EXT_PROXY_SUMMARY" desc="Description of the toggle for downloading and updating extensions via a proxy.">
++        When disabled, downloading and updating extensions will not work.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_BANGS_TITLE" desc="Toggle for downloading the list of bangs, which are search shortcuts.">
++        Allow downloading the !bangs list
++      </message>
++      <message name="IDS_HELIUM_SERVICES_BANGS_SUMMARY" desc="Description of the toggle for downloading the list of bangs.">
++        Helium will fetch a list of bangs that help you browse the Internet faster, such as !w or !gh. When disabled, bangs will not work.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_UBLOCK_ASSETS_TITLE" desc="Toggle for downloading uBlock Origin filter lists. uBlock Origin is a product name.">
++        Allow downloading filter lists for uBlock Origin
++      </message>
++      <message name="IDS_HELIUM_SERVICES_UBLOCK_ASSETS_SUMMARY" desc="Description of the toggle for downloading uBlock Origin filter lists.">
++        All requests to lists are proxied to protect your privacy. When disabled, Helium uses the lists it was built with. Optional filter lists will be requested without proxying.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_UPDATES_TITLE" desc="Toggle for automatic updates of browser components.">
++        Allow automatic component updates
++      </message>
++      <message name="IDS_HELIUM_SERVICES_UPDATES_SUMMARY" desc="Description of the toggle for automatic updates of browser components.">
++        Helium will automatically check for component updates and install them. The app itself is updated separately.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_ORIGIN_TITLE" desc="Setting that lets the user connect to their own server instead of the default Helium services.">
++        Use your own instance of Helium services
++      </message>
++      <message name="IDS_HELIUM_SERVICES_ORIGIN_SUMMARY" desc="Description of the setting for a custom Helium services server, shown when none is set.">
++        Default. HTTPS only.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_ORIGIN_WARNING" desc="Warning shown in the dialog for setting a custom Helium services server.">
++        Only use this if you know exactly what you are doing. Never paste URLs from other people here, they are trying to steal your data. Leave empty to use the default.
++      </message>
++      <message name="IDS_HELIUM_SERVICES_ORIGIN_HINT" desc="Label of the text field for the URL of a custom Helium services server.">
++        Origin URL
++      </message>
++      <message name="IDS_HELIUM_SERVICES_ORIGIN_INVALID" desc="Error shown when the URL of a custom Helium services server is not valid.">
++        Invalid origin
++      </message>
++      <message name="IDS_HELIUM_PRIVACY_SECTION_TITLE" desc="Title of the settings section with privacy features specific to Helium.">
++        Privacy
++      </message>
++      <message name="IDS_HELIUM_NOISE_TITLE" desc="Toggle for the fingerprinting protection feature.">
++        Fingerprinting protection
++      </message>
++      <message name="IDS_HELIUM_NOISE_SUMMARY" desc="Description of the fingerprinting protection toggle.">
++        Make it harder for sites to fingerprint your browser and device
++      </message>
++      <message name="IDS_HELIUM_GPC_TITLE" desc="Toggle for sending the Global Privacy Control signal to websites.">
++        Global Privacy Control
++      </message>
++      <message name="IDS_HELIUM_GPC_SUMMARY" desc="Description of the Global Privacy Control toggle.">
++        Tell websites to not sell or share your personal data
++      </message>
++      <message name="IDS_HELIUM_PROTECTED_CONTENT_TITLE" desc="Toggle that turns playback of DRM-protected content on or off for all sites.">
++        Allow sites to play protected content
++      </message>
++      <message name="IDS_HELIUM_PROTECTED_CONTENT_SUMMARY" desc="Description of the protected content toggle.">
++        Uses the DRM built into your device
++      </message>
++      <message name="IDS_HELIUM_WEB_PUSH_TITLE" desc="Toggle for receiving web push notifications.">
++        Allow receiving push notifications
++      </message>
++      <message name="IDS_HELIUM_WEB_PUSH_SUMMARY" desc="Description of the toggle for receiving web push notifications. Google Play is a product name.">
++        Websites you allow to send notifications can deliver them even when they aren’t open. On Android, push messages are delivered by Google Play services, which learn that your device is subscribed. The contents are end-to-end encrypted.
++      </message>
++
+       <message name="IDS_DO_NOT_TRACK_TITLE" desc="Title for the 'Do Not Track' preference. Please leave the 'Do Not Track' part in English according to the glossary.">
+         Send a “Do Not Track” request
+       </message>

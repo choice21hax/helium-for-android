@@ -1,0 +1,16 @@
+# input size output
+branding/app_icon/raw.png 520 generated/android/520.png
+branding/app_icon/raw.png 390 generated/android/390.png
+branding/app_icon/raw.png 260 generated/android/260.png
+branding/app_icon/raw.png 194 generated/android/194.png
+branding/app_icon/raw.png 192 generated/android/192.png
+branding/app_icon/raw.png 144 generated/android/144.png
+branding/app_icon/raw.png 130 generated/android/130.png
+branding/app_icon/raw.png 96 generated/android/96.png
+branding/app_icon/raw.png 72 generated/android/72.png
+branding/app_icon/raw.png 64 generated/android/64.png
+branding/app_icon/raw.png 48 generated/android/48.png
+branding/app_icon/raw.png 36 generated/android/36.png
+branding/app_icon/raw.png 32 generated/android/32.png
+branding/app_icon/raw.png 24 generated/android/24.png
+branding/app_icon/raw.png 16 generated/android/16.png

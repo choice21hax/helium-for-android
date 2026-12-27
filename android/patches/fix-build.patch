@@ -1,0 +1,913 @@
+--- a/chrome/browser/android/locale/locale_template_url_loader.cc
++++ b/chrome/browser/android/locale/locale_template_url_loader.cc
+@@ -73,13 +73,13 @@ bool LocaleTemplateUrlLoader::LoadTemplateUrls() {
+     const TemplateURL* matching_url =
+         template_url_service_->GetTemplateURLForKeyword(data_url->keyword());
+     bool exists = matching_url != nullptr;
+-    if (!exists &&
+-        data_url->prepopulate_id == TemplateURLPrepopulateData::google.id) {
++    if (!exists && data_url->prepopulate_id ==
++                       TemplateURLPrepopulateData::break_stuff_google.id) {
+       auto existing_urls = template_url_service_->GetTemplateURLs();
+ 
+       for (TemplateURL* existing_url : existing_urls) {
+         if (existing_url->prepopulate_id() ==
+-            TemplateURLPrepopulateData::google.id) {
++            TemplateURLPrepopulateData::break_stuff_google.id) {
+           matching_url = existing_url;
+           exists = true;
+           break;
+@@ -129,8 +129,8 @@ void LocaleTemplateUrlLoader::OverrideDefaultSearchProvider() {
+   // If the user has changed their default search provider, no-op.
+   const TemplateURL* current_dsp =
+       template_url_service_->GetDefaultSearchProvider();
+-  if (!current_dsp ||
+-      current_dsp->prepopulate_id() != TemplateURLPrepopulateData::google.id) {
++  if (!current_dsp || current_dsp->prepopulate_id() !=
++                          TemplateURLPrepopulateData::break_stuff_google.id) {
+     return;
+   }
+ 
+@@ -159,7 +159,7 @@ void LocaleTemplateUrlLoader::SetGoogleAsDefaultSearch() {
+ 
+   TemplateURL* turl =
+       FindURLByPrepopulateID(template_url_service_->GetTemplateURLs(),
+-                             TemplateURLPrepopulateData::google.id);
++                             TemplateURLPrepopulateData::break_stuff_google.id);
+   if (turl) {
+     template_url_service_->SetUserSelectedDefaultSearchProvider(turl);
+   }
+--- a/chrome/browser/component_updater/BUILD.gn
++++ b/chrome/browser/component_updater/BUILD.gn
+@@ -178,6 +178,7 @@ source_set("impl") {
+     "//components/passage_embeddings/core",
+     "//components/permissions",
+     "//components/private_verification_tokens/common:private_verification_tokens_issuer_config",
++    "//components/safe_browsing:buildflags",
+     "//components/safe_browsing/core/common:features",
+     "//components/search",
+     "//components/security_interstitials/content:security_interstitial_page",
+@@ -240,7 +241,6 @@ source_set("impl") {
+     ]
+   }
+ 
+-
+   if (use_minikin_hyphenation) {
+     sources += [ "hyphenation_component_installer.cc" ]
+   }
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -42,6 +42,7 @@
+ #include "components/component_updater/installer_policies/safety_tips_component_installer.h"
+ #include "components/on_device_translation/buildflags/buildflags.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "device/vr/buildflags/buildflags.h"
+ #include "extensions/buildflags/buildflags.h"
+@@ -191,10 +192,9 @@ void RegisterComponentsForUpdate() {
+   RegisterZxcvbnDataComponent(cus);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   RegisterRealTimeUrlChecksAllowlistComponent(cus);
+-#endif  // BUIDLFLAG(IS_ANDROID)
+-
++#endif  // BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+   RegisterCommerceHeuristicsComponent(cus);
+ 
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -1239,7 +1239,8 @@ bool ChromeDownloadManagerDelegate::ShouldOpenDownload(
+ 
+ bool ChromeDownloadManagerDelegate::ShouldObfuscateDownload(
+     download::DownloadItem* item) {
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) && \
++    (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID))
+   if (!base::FeatureList::IsEnabled(
+           enterprise_obfuscation::kEnterpriseFileObfuscation)) {
+     return false;
+--- a/chrome/browser/download/download_ui_safe_browsing_util.cc
++++ b/chrome/browser/download/download_ui_safe_browsing_util.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/download/download_ui_safe_browsing_util.h"
+ 
++#include "base/files/file_path.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/strings/stringprintf.h"
+ #include "chrome/browser/profiles/profile.h"
+--- a/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
++++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
+@@ -56,6 +56,7 @@
+ #include "components/guest_view/browser/guest_view_base.h"
+ #include "components/policy/core/common/chrome_schema.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/web_ui/safe_browsing_ui.h"
+ #include "components/safe_browsing/core/browser/realtime/url_lookup_service_base.h"
+ #include "components/safe_browsing/core/common/features.h"
+@@ -396,6 +397,10 @@ bool ContentAnalysisDelegate::IsEnabled(Profile* profile,
+                                         GURL url,
+                                         Data* data,
+                                         AnalysisConnector connector) {
++#if !BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++  // Scans are sent to Safe Browsing.
++  return false;
++#else
+   auto* service = ConnectorsServiceFactory::GetForBrowserContext(profile);
+   // If the corresponding Connector policy isn't set, don't perform scans.
+   if (!service || !service->IsConnectorEnabled(connector)) {
+@@ -415,6 +420,7 @@ bool ContentAnalysisDelegate::IsEnabled(Profile* profile,
+   }
+ 
+   return true;
++#endif  // !BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ 
+ // static
+@@ -1022,13 +1028,21 @@ void ContentAnalysisDelegate::FillAllResultsWith(bool status) {
+ }
+ 
+ BinaryUploadService* ContentAnalysisDelegate::GetBinaryUploadService() {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return GetBinaryUploadServiceForConnector(profile_, data_.settings);
++#else
++  return nullptr;
++#endif
+ }
+ 
+ safe_browsing::SafeBrowsingNavigationObserverManager*
+ ContentAnalysisDelegate::GetNavigationObserverManager() const {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return safe_browsing::SafeBrowsingNavigationObserverManagerFactory::
+       GetForBrowserContext(profile_);
++#else
++  return nullptr;
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ 
+ bool ContentAnalysisDelegate::UpdateUI() {
+--- a/chrome/browser/enterprise/connectors/analysis/content_analysis_info.cc
++++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_info.cc
+@@ -16,6 +16,7 @@
+ #include "components/enterprise/connectors/core/content_area_user_provider.h"
+ #include "components/enterprise/connectors/core/features.h"
+ #include "components/enterprise/connectors/core/reporting_utils.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/sessions/content/session_tab_helper.h"
+ #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
+@@ -180,10 +181,12 @@ DownloadContentAreaUserProvider::DownloadContentAreaUserProvider(
+                     &download_item)
+                     ->GetWeakPtr()
+               : nullptr) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   if (base::FeatureList::IsEnabled(safe_browsing::kEnhancedFieldsForSecOps)) {
+     referrer_chain_ =
+         safe_browsing::GetOrIdentifyReferrerChainForEnterprise(download_item);
+   }
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   frame_url_chain_ = enterprise_connectors::CollectFrameUrls(
+       web_contents_.get(), enterprise_connectors::DeepScanAccessPoint::DOWNLOAD,
+       std::make_optional(
+--- a/chrome/browser/enterprise/connectors/analysis/files_request_handler.cc
++++ b/chrome/browser/enterprise/connectors/analysis/files_request_handler.cc
+@@ -30,6 +30,7 @@
+ #include "components/enterprise/connectors/core/reporting_constants.h"
+ #include "components/file_access/scoped_file_access.h"
+ #include "components/file_access/scoped_file_access_delegate.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/web_ui/web_ui_content_info_singleton.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
+@@ -259,6 +260,7 @@ std::unique_ptr<FileAnalysisRequestBase> FilesRequestHandler::CreateFileRequest(
+         request_start_callback) {
+   CHECK_LT(index, paths_.size(), base::NotFatalUntil::M161);
+   base::FilePath path = paths_[index];
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return std::make_unique<safe_browsing::FileAnalysisRequest>(
+       settings, path, path.BaseName(),
+       /*mime_type*/ "",
+@@ -266,6 +268,10 @@ std::unique_ptr<FileAnalysisRequestBase> FilesRequestHandler::CreateFileRequest(
+       std::move(request_start_callback),
+       /* is_obfuscated */ false,
+       /* force_sync_hash_computation */ false);
++#else
++  // ContentAnalysisDelegate::IsEnabled() is always false.
++  NOTREACHED();
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ 
+ void FilesRequestHandler::UpdateRequestHandlerResult(
+--- a/chrome/browser/global_features.cc
++++ b/chrome/browser/global_features.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/safe_browsing/advanced_protection/application_advanced_protection_status_detector.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/views/frame/glass_frame_service.h"
++#include "chrome/common/chrome_features.h"
+ #include "components/application_locale_storage/application_locale_storage.h"
+ #include "components/browser_apis/tab_drag/sessions/tab_drag_session_manager.h"
+ #include "components/on_device_translation/buildflags/buildflags.h"
+@@ -70,7 +71,6 @@
+ #include "chrome/browser/lifetime/smart_restart_metrics_observer.h"
+ #include "chrome/browser/ui/startup/profile_launch_observer.h"
+ #include "chrome/browser/upgrade_detector/upgrade_detector.h"
+-#include "chrome/common/chrome_features.h"
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+--- a/chrome/browser/helium_flag_entries.h
++++ b/chrome/browser/helium_flag_entries.h
+@@ -102,12 +102,14 @@
+      "bookmark star, page zoom, PWA install/open, local file access, and more. "
+      "Important actions and indicators will be missing. Helium flag.",
+      kOsDesktop, FEATURE_VALUE_TYPE(features::kHeliumHidePageActions)},
++#if !BUILDFLAG(IS_ANDROID)
+     {helium::kHeliumUnifiedTabStripCommandLine,
+      "Scrollable horizontal tab strip",
+      "Enables the unified tab strip, which scrolls horizontal tabs when they "
+      "overflow instead of shrinking them further. Also lets you pin and unpin "
+      "tabs by dragging them. Helium flag.",
+      kOsDesktop, FEATURE_VALUE_TYPE(tabs::kTabStripUnification)},
++#endif
+     // platform
+ #if BUILDFLAG(IS_LINUX)
+     {helium::kMiddleClickPasteEnabledCommandLine, "Middle Click Paste",
+--- a/chrome/browser/interstitials/chrome_settings_page_helper.cc
++++ b/chrome/browser/interstitials/chrome_settings_page_helper.cc
+@@ -33,9 +33,11 @@ ChromeSettingsPageHelper::CreateChromeSettingsPageHelper() {
+ void ChromeSettingsPageHelper::OpenEnhancedProtectionSettings(
+     content::WebContents* web_contents) const {
+ #if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::ShowSafeBrowsingSettings(
+       web_contents->GetTopLevelNativeWindow(),
+       safe_browsing::SettingsAccessPoint::kSecurityInterstitial);
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #else
+   // In rare circumstances, this happens outside of a Browser, better ignore
+   // than crash.
+@@ -70,8 +72,10 @@ void ChromeSettingsPageHelper::OpenEnhancedProtectionSettingsWithIph(
+ #if BUILDFLAG(IS_ANDROID)
+ void ChromeSettingsPageHelper::OpenAdvancedProtectionSettings(
+     content::WebContents& web_contents) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::ShowAdvancedProtectionSettings(
+       web_contents.GetTopLevelNativeWindow());
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+--- a/chrome/browser/interstitials/enterprise_util.cc
++++ b/chrome/browser/interstitials/enterprise_util.cc
+@@ -8,7 +8,6 @@
+ #include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
+ #include "components/enterprise/buildflags/buildflags.h"
+ #include "components/enterprise/connectors/core/reporting_utils.h"
+-#include "components/prefs/pref_service.h"
+ #include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/sessions/content/session_tab_helper.h"
+@@ -83,6 +82,7 @@ void SetReferrerChain(
+     const GURL& page_url,
+     google::protobuf::RepeatedPtrField<safe_browsing::ReferrerChainEntry>&
+         referrer_chain) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::SafeBrowsingNavigationObserverManager*
+       navigation_observer_manager =
+           safe_browsing::SafeBrowsingNavigationObserverManagerFactory::
+@@ -99,6 +99,7 @@ void SetReferrerChain(
+         page_url, tab_id, enterprise_connectors::kReferrerUserGestureLimit,
+         &referrer_chain);
+   }
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+ 
+@@ -122,8 +123,6 @@ void MaybeTriggerSecurityInterstitialShownEvent(
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+ #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+-  content::BrowserContext* browser_context = web_contents->GetBrowserContext();
+-  PrefService* prefs = Profile::FromBrowserContext(browser_context)->GetPrefs();
+   enterprise_connectors::ReportingEventRouter* reporting_event_router =
+       GetReportingEventRouter(web_contents);
+ 
+@@ -139,8 +138,7 @@ void MaybeTriggerSecurityInterstitialShownEvent(
+ 
+   reporting_event_router->OnSecurityInterstitialShown(
+       page_url, reason, net_error_code,
+-      prefs->GetBoolean(prefs::kSafeBrowsingProceedAnywayDisabled),
+-      referrer_chain, tab_title,
++      /*proceed_anyway_disabled=*/false, referrer_chain, tab_title,
+       enterprise_connectors::GetActiveEventInitiatorInfo(web_contents));
+ 
+ #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+--- a/chrome/browser/notifications/notification_platform_bridge_android.cc
++++ b/chrome/browser/notifications/notification_platform_bridge_android.cc
+@@ -37,6 +37,7 @@
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+ #include "components/content_settings/core/common/pref_names.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_constants.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/url_formatter/url_formatter.h"
+@@ -485,12 +486,14 @@ void NotificationPlatformBridgeAndroid::AlwaysAllowNotifications(
+       base::Value(
+           base::DictValue().Set(safe_browsing::kIsAllowlistedByUserKey, true)));
+ 
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::NotificationContentDetectionUkmUtil::
+       RecordSuspiciousNotificationInteractionUkm(
+           static_cast<int>(
+               safe_browsing::SuspiciousNotificationWarningInteractions::
+                   kAlwaysAllow),
+           url, notification_id, profile);
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+   // Send a new notification to tell the user that Chrome will no longer hide
+   // notifications from `url`.
+--- a/chrome/browser/notifications/persistent_notification_handler.cc
++++ b/chrome/browser/notifications/persistent_notification_handler.cc
+@@ -62,9 +62,9 @@
+ #include "components/keep_alive_registry/scoped_keep_alive.h"
+ #endif  // BUILDFLAG(ENABLE_BACKGROUND_MODE)
+ 
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "chrome/browser/safe_browsing/android/notification_content_detection_manager_android.h"
+-#endif  // BUILDFLAG(IS_ANDROID)
++#endif  // BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+ using content::BrowserThread;
+ 
+@@ -406,7 +406,7 @@ void PersistentNotificationHandler::OnShowOriginalNotification(
+     const GURL& url,
+     const std::string& notification_id,
+     Profile* profile) {
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::NotificationContentDetectionUkmUtil::
+       RecordSuspiciousNotificationInteractionUkm(
+           static_cast<int>(
+--- a/chrome/browser/notifications/scheduler/tips_agent_android.cc
++++ b/chrome/browser/notifications/scheduler/tips_agent_android.cc
+@@ -33,6 +33,7 @@
+ #include "components/browsing_data/core/pref_names.h"
+ #include "components/omnibox/browser/omnibox_prefs.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/segmentation_platform/public/constants.h"
+ #include "components/segmentation_platform/public/segmentation_platform_service.h"
+@@ -202,9 +203,14 @@ void TipsAgentAndroid::ScheduleNewNotification(
+ 
+   // V1 Tips: ESB, Quick Delete, Google Lens, Bottom Omnibox
+ 
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   bool is_enhanced_safe_browsing =
+       safe_browsing::GetSafeBrowsingState(*pref_service) ==
+       safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION;
++#else
++  // Reported as already on, so that the tip to turn it on is never picked.
++  bool is_enhanced_safe_browsing = true;
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   input_context->metadata_args.emplace(
+       segmentation_platform::kEnhancedSafeBrowsingStatus,
+       segmentation_platform::processing::ProcessedValue(
+--- a/chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.cc
++++ b/chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.cc
+@@ -23,6 +23,7 @@
+ #include "components/password_manager/core/browser/password_manager_metrics_util.h"
+ #include "components/password_manager/core/browser/password_store/password_form_converters.h"
+ #include "components/password_manager/core/browser/password_store/password_store_interface.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "content/public/browser/web_contents.h"
+ #include "ui/gfx/native_ui_types.h"
+ 
+@@ -80,8 +81,10 @@ AllPasswordsBottomSheetController::AllPasswordsBottomSheetController(
+   driver_ = driver->AsWeakPtr();
+   frame_origin_ = driver_->GetLastCommittedOrigin();
+   client_ = ChromePasswordManagerClient::FromWebContents(web_contents_);
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   password_reuse_detection_manager_client_ =
+       ChromePasswordReuseDetectionManagerClient::FromWebContents(web_contents_);
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ 
+ AllPasswordsBottomSheetController::~AllPasswordsBottomSheetController() {
+@@ -224,7 +227,9 @@ void AllPasswordsBottomSheetController::FillPassword(
+     return;
+   }
+   driver_->FillIntoFocusedField(true, password);
+-  password_reuse_detection_manager_client_->OnPasswordSelected(password);
++  if (password_reuse_detection_manager_client_) {
++    password_reuse_detection_manager_client_->OnPasswordSelected(password);
++  }
+ }
+ 
+ void AllPasswordsBottomSheetController::OnResultFromAllStoresReceived(
+--- a/chrome/browser/profiles/profile_avatar_icon_util.cc
++++ b/chrome/browser/profiles/profile_avatar_icon_util.cc
+@@ -1043,6 +1043,7 @@ base::DictValue GetDefaultProfileAvatarIconAndLabel(SkColor fill_color,
+       /*is_placeholder=*/false);
+ }
+ 
++#if !BUILDFLAG(IS_ANDROID)
+ base::DictValue GetPlaceholderCustomAvatarIconAndLabel(int index,
+                                                        SkColor fill_color,
+                                                        SkColor stroke_color) {
+@@ -1058,6 +1059,7 @@ base::DictValue GetPlaceholderCustomAvatarIconAndLabel(int index,
+       false, /*is_gaia_avatar=*/false, /*is_custom_avatar=*/true,
+       /*is_placeholder=*/true);
+ }
++#endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ base::ListValue GetCustomProfileAvatarIconsAndLabels(
+     size_t selected_avatar_idx) {
+--- a/chrome/browser/safe_browsing/BUILD.gn
++++ b/chrome/browser/safe_browsing/BUILD.gn
+@@ -125,20 +125,7 @@ static_library("safe_browsing") {
+   # Sources and dependencies added to this block must not depend on anything
+   # requiring safe_browsing_mode != 0.
+   if (is_android) {
+-    deps += [
+-      "//chrome/browser/password_manager/android:utils",
+-      "//chrome/browser/ui/android/safe_browsing",
+-      "//chrome/browser/ui/android/tab_model",
+-      "//components/safe_browsing/android:safe_browsing_api_handler",
+-      "//components/safe_browsing/android:safe_browsing_api_handler_util",
+-    ]
+-
+-    # android/safe_browsing:safe_browsing includes
+-    # chrome/browser/safe_browsing/android/password_protection/password_reuse_controller_android.h
+-    # (password_protection/password_reuse_dialog_view_android.cc) which is
+-    # owned by this target.
+-    allow_circular_includes_from +=
+-        [ "//chrome/browser/ui/android/safe_browsing:safe_browsing" ]
++    deps += [ "//chrome/browser/safe_browsing/android" ]
+   }
+ 
+   if (!is_android) {
+--- a/chrome/browser/search_engines/template_url_service_factory.cc
++++ b/chrome/browser/search_engines/template_url_service_factory.cc
+@@ -32,6 +32,7 @@
+ #include "components/search_engines/template_url_service.h"
+ #include "content/public/browser/storage_partition.h"
+ #include "rlz/buildflags/buildflags.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/ash/profiles/profile_helper.h"
+@@ -41,6 +42,75 @@
+ #include "components/rlz/rlz_tracker.h"  // nogncheck crbug.com/40147906
+ #endif
+ 
++namespace {
++
++#if BUILDFLAG(IS_ANDROID)
++// Gets the profile's URL loader factory on first use. On Android,
++// HostContentSettingsMap depends on TemplateURLService, and creating the
++// default StoragePartition needs HostContentSettingsMap, so getting it while
++// building TemplateURLService would recurse.
++class LazyURLLoaderFactory : public network::SharedURLLoaderFactory {
++ public:
++  explicit LazyURLLoaderFactory(base::WeakPtr<Profile> profile)
++      : profile_(std::move(profile)) {}
++
++  LazyURLLoaderFactory(const LazyURLLoaderFactory&) = delete;
++  LazyURLLoaderFactory& operator=(const LazyURLLoaderFactory&) = delete;
++
++  // network::SharedURLLoaderFactory:
++  void CreateLoaderAndStart(
++      mojo::PendingReceiver<network::mojom::URLLoader> loader,
++      int32_t request_id,
++      uint32_t options,
++      const network::ResourceRequest& request,
++      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
++      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation)
++      override {
++    // Without a profile, dropping `client` fails the request.
++    if (auto factory = Get()) {
++      factory->CreateLoaderAndStart(std::move(loader), request_id, options,
++                                    request, std::move(client),
++                                    traffic_annotation);
++    }
++  }
++
++  void Clone(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver)
++      override {
++    if (auto factory = Get()) {
++      factory->Clone(std::move(receiver));
++    }
++  }
++
++  std::unique_ptr<network::PendingSharedURLLoaderFactory> Clone() override {
++    auto factory = Get();
++    return factory ? factory->Clone() : nullptr;
++  }
++
++ private:
++  ~LazyURLLoaderFactory() override = default;
++
++  scoped_refptr<network::SharedURLLoaderFactory> Get() {
++    return profile_ ? profile_->GetDefaultStoragePartition()
++                          ->GetURLLoaderFactoryForBrowserProcess()
++                    : nullptr;
++  }
++
++  const base::WeakPtr<Profile> profile_;
++};
++#endif  // BUILDFLAG(IS_ANDROID)
++
++scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory(
++    Profile* profile) {
++#if BUILDFLAG(IS_ANDROID)
++  return base::MakeRefCounted<LazyURLLoaderFactory>(profile->GetWeakPtr());
++#else
++  return profile->GetDefaultStoragePartition()
++      ->GetURLLoaderFactoryForBrowserProcess();
++#endif
++}
++
++}  // namespace
++
+ // static
+ TemplateURLService* TemplateURLServiceFactory::GetForProfile(Profile* profile) {
+   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("loading"),
+@@ -68,7 +138,7 @@ std::unique_ptr<KeyedService> TemplateURLServiceFactory::BuildInstanceFor(
+   Profile* profile = Profile::FromBrowserContext(context);
+   return std::make_unique<TemplateURLService>(
+       CHECK_DEREF(profile->GetPrefs()),
+-      context->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess(),
++      GetURLLoaderFactory(profile),
+       CHECK_DEREF(
+           search_engines::SearchEngineChoiceServiceFactory::GetForProfile(
+               profile)),
+--- a/chrome/browser/sync/BUILD.gn
++++ b/chrome/browser/sync/BUILD.gn
+@@ -255,16 +255,14 @@ source_set("sync") {
+     ]
+     public_deps += [ "//extensions/buildflags" ]
+     deps += [
++      "//chrome/browser/extensions/api/sync_vault_provider",
+       "//extensions/browser",
+       "//extensions/browser/api/storage",
+       "//extensions/common",
+     ]
+   }
+   if (enable_extensions) {
+-    deps += [
+-      "//chrome/browser/extensions/api/sync_vault_provider",
+-      "//chrome/browser/web_applications",
+-    ]
++    deps += [ "//chrome/browser/web_applications" ]
+   }
+   if (is_chromeos) {
+     sources += [
+--- a/chrome/browser/tips/features/enhanced_safe_browsing_tip.cc
++++ b/chrome/browser/tips/features/enhanced_safe_browsing_tip.cc
+@@ -14,6 +14,7 @@
+ #include "chrome/browser/tips/core/tips_utils.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/segmentation_platform/public/features.h"
+ 
+@@ -41,6 +42,7 @@ std::vector<SignalDefinition> EnhancedSafeBrowsingTip::GetRequiredSignals()
+ bool EnhancedSafeBrowsingTip::IsEligible(
+     const std::map<std::string, float>& signal_values,
+     const PrefService& pref_service) const {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   if (!base::FeatureList::IsEnabled(
+           segmentation_platform::features::kAndroidTipsNotifications)) {
+     return false;
+@@ -67,6 +69,9 @@ bool EnhancedSafeBrowsingTip::IsEligible(
+   }
+ 
+   return true;
++#else
++  return false;
++#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ }
+ 
+ notifications::NotificationData EnhancedSafeBrowsingTip::GetNotificationData()
+--- a/chrome/browser/ui/android/tab_contents/chrome_web_contents_view_delegate_android.cc
++++ b/chrome/browser/ui/android/tab_contents/chrome_web_contents_view_delegate_android.cc
+@@ -13,7 +13,6 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/ui/android/context_menu_helper.h"
+-#include "chrome/browser/ui/tab_contents/chrome_web_contents_view_handle_drop.h"
+ #include "components/search_engines/template_url_service.h"
+ #include "components/web_distiller/core/url_constants.h"
+ #include "components/web_distiller/core/web_distiller_features.h"
+@@ -130,7 +129,7 @@ void ChromeWebContentsViewDelegateAndroid::DismissContextMenu() {
+ void ChromeWebContentsViewDelegateAndroid::OnPerformingDrop(
+     const content::DropData& drop_data,
+     DropCompletionCallback callback) {
+-  HandleOnPerformingDrop(web_contents_, drop_data, std::move(callback));
++  std::move(callback).Run(drop_data);
+ }
+ 
+ std::unique_ptr<content::WebContentsViewDelegate> CreateWebContentsViewDelegate(
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -45,7 +45,6 @@ source_set("configs") {
+     ":gcm_internals_ui",
+     ":net_export_ui",
+     ":ntp_tiles_internals_ui",
+-    ":onboarding",
+     ":signin_internals_ui",
+     ":webui",
+     "//chrome/browser/actor/ui:actor_overlay",
+@@ -87,7 +86,6 @@ source_set("configs") {
+     "//chrome/browser/ui/webui/regional_capabilities_internals",
+     "//chrome/browser/ui/webui/saved_tab_groups_unsupported",
+     "//chrome/browser/ui/webui/segmentation_internals",
+-    "//chrome/browser/ui/webui/settings:mojo_bindings",
+     "//chrome/browser/ui/webui/subresource_filter",
+     "//chrome/browser/ui/webui/suggest_internals",
+     "//chrome/browser/ui/webui/sync_internals",
+@@ -112,6 +110,7 @@ source_set("configs") {
+ 
+   if (!is_android) {
+     deps += [
++      ":onboarding",
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
+       "//chrome/browser/contextual_cueing/internals",
+       "//chrome/browser/glic/selection",
+@@ -140,6 +139,7 @@ source_set("configs") {
+       "//chrome/browser/ui/webui/password_manager:password_manager_ui",
+       "//chrome/browser/ui/webui/profile_internals",
+       "//chrome/browser/ui/webui/search_engine_choice",
++      "//chrome/browser/ui/webui/settings:mojo_bindings",
+       "//chrome/browser/ui/webui/side_panel/bookmarks",
+       "//chrome/browser/ui/webui/side_panel/comments",
+       "//chrome/browser/ui/webui/side_panel/history",
+@@ -709,35 +709,37 @@ source_set("chrome_web_ui_controller_factory") {
+   }
+ }
+ 
+-source_set("onboarding") {
+-  sources = [
+-    "onboarding/onboarding_handler.cc",
+-    "onboarding/onboarding_page_ui.cc",
+-  ]
+-  public = [
+-    "onboarding/onboarding_handler.h",
+-    "onboarding/onboarding_page_ui.h",
+-  ]
+-  public_deps = [
+-    "//chrome/browser/profiles:profile",
+-    "//chrome/common",
+-    "//components/prefs",
+-    "//content/public/browser",
+-    "//extensions/browser",
+-  ]
+-  deps = [
+-    "//base",
+-    "//chrome/browser:browser_process",
+-    "//chrome/browser/extensions",
+-    "//chrome/browser/profiles",
+-    "//chrome/browser/ui/webui/settings",
+-    "//components/helium_onboarding:generated_resources",
+-    "//components/helium_onboarding:localized_strings",
+-    "//components/helium_services",
+-    "//components/push_messaging",
+-    "//extensions/common",
+-    "//ui/webui",
+-  ]
++if (!is_android) {
++  source_set("onboarding") {
++    sources = [
++      "onboarding/onboarding_handler.cc",
++      "onboarding/onboarding_page_ui.cc",
++    ]
++    public = [
++      "onboarding/onboarding_handler.h",
++      "onboarding/onboarding_page_ui.h",
++    ]
++    public_deps = [
++      "//chrome/browser/profiles:profile",
++      "//chrome/common",
++      "//components/prefs",
++      "//content/public/browser",
++      "//extensions/browser",
++    ]
++    deps = [
++      "//base",
++      "//chrome/browser:browser_process",
++      "//chrome/browser/extensions",
++      "//chrome/browser/profiles",
++      "//chrome/browser/ui/webui/settings",
++      "//components/helium_onboarding:generated_resources",
++      "//components/helium_onboarding:localized_strings",
++      "//components/helium_services",
++      "//components/push_messaging",
++      "//extensions/common",
++      "//ui/webui",
++    ]
++  }
+ }
+ 
+ if (enable_extensions_core) {
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -47,7 +47,6 @@
+ #include "chrome/browser/ui/webui/notebooks_internals/notebooks_internals_ui_config.h"
+ #include "chrome/browser/ui/webui/ntp_tiles_internals_ui.h"
+ #include "chrome/browser/ui/webui/omnibox_internals/omnibox_internals_ui.h"
+-#include "chrome/browser/ui/webui/onboarding/onboarding_page_ui.h"
+ #include "chrome/browser/ui/webui/policy/policy_ui.h"
+ #include "chrome/browser/ui/webui/predictors/predictors_ui.h"
+ #include "chrome/browser/ui/webui/regional_capabilities_internals/regional_capabilities_internals_ui.h"
+@@ -124,6 +123,7 @@
+ #include "chrome/browser/ui/webui/ntp/new_tab_ui.h"
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+ #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
++#include "chrome/browser/ui/webui/onboarding/onboarding_page_ui.h"
+ #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+ #include "chrome/browser/ui/webui/on_device_internals/on_device_internals_ui.h"
+ #include "chrome/browser/ui/webui/organizer_panel/organizer_panel_ui.h"
+--- a/chrome/common/extensions/api/api_sources.gni
++++ b/chrome/common/extensions/api/api_sources.gni
+@@ -57,13 +57,19 @@ if (enable_guest_view) {
+   schema_sources_ += [ "chrome_web_view_internal.json" ]
+ }
+ 
++if (is_win || is_mac || is_linux || is_android) {
++  schema_sources_ += [ "sync_vault_provider.webidl" ]
++}
++
+ # Schemas that should be used only to generate the JSON strings and function
+ # registration. These do not generate the strong C++ types.
+ uncompiled_sources_ = [
+   "action.json",
++  "browser_action.json",
+   "browsing_data.json",
+   "commands.json",
+   "extension.json",
++  "page_action.json",
+   "top_sites.json",
+ ]
+ 
+@@ -100,7 +106,6 @@ if (enable_extensions) {
+ 
+   if (is_win || is_mac || is_linux) {
+     schema_sources_ += [
+-      "sync_vault_provider.webidl",
+       "web_authentication_proxy.webidl",
+     ]
+   }
+@@ -135,11 +140,6 @@ if (enable_extensions) {
+     schema_sources_ += [ "pdf_viewer_private.idl" ]
+   }
+ 
+-  uncompiled_sources_ += [
+-    "browser_action.json",
+-    "page_action.json",
+-  ]
+-
+   if (is_chromeos) {
+     uncompiled_sources_ += [
+       "chromeos_info_private.json",
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -136,8 +136,8 @@ base::span<const base::cstring_view> ChromeURLHosts() {
+       kChromeUIPrefsInternalsHost,
+       kChromeUIProfileInternalsHost,
+       content::kChromeUIQuotaInternalsHost,
+-      kHeliumSetupHost,
+ #if !BUILDFLAG(IS_ANDROID)
++      kHeliumSetupHost,
+       kChromeUIWebUIToolbarHost,
+ #endif
+       kChromeUISignInInternalsHost,
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -373,6 +373,9 @@ inline constexpr char kChromeUIWebUIToolbarHost[] = "webui-toolbar.top-chrome";
+ inline constexpr char kChromeUIWebNNInternalsHost[] = "webnn-internals";
+ inline constexpr char kChromeUIIndigoInternalsHost[] = "indigo-internals";
+ 
++inline constexpr char kHeliumSetupHost[] = "setup";
++inline constexpr char kHeliumSetupURL[] = "chrome://setup";
++
+ #if BUILDFLAG(IS_ANDROID)
+ inline constexpr char kChromeUIChromeFindsInternalsHost[] =
+     "chrome-finds-internals";
+@@ -507,8 +510,6 @@ inline constexpr char kChromeUIProfilePickerGlicQuery[] = "glic";
+ inline constexpr char kChromeUIProfilePickerOmniboxEverywhereQuery[] =
+     "omnibox-everywhere";
+ inline constexpr char kChromeUIProfilePickerUrl[] = "chrome://profile-picker/";
+-inline constexpr char kHeliumSetupHost[] = "setup";
+-inline constexpr char kHeliumSetupURL[] = "chrome://setup";
+ inline constexpr char kChromeUIHistorySyncOptinHost[] = "history-sync-optin";
+ inline constexpr char kChromeUIHistorySyncOptinLoadingPath[] = "loading";
+ inline constexpr char kChromeUIHistorySyncOptinURL[] =
+--- a/components/autofill/core/common/autofill_features.h
++++ b/components/autofill/core/common/autofill_features.h
+@@ -110,7 +110,7 @@ COMPONENT_EXPORT(AUTOFILL)
+ BASE_DECLARE_FEATURE_PARAM(std::string,
+                            kAutofillAiSavePromptSurveyDeclinedTriggerId);
+ COMPONENT_EXPORT(AUTOFILL)
+-DECLARE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiServerModel);
++BASE_DECLARE_FEATURE(kAutofillAiServerModel);
+ COMPONENT_EXPORT(AUTOFILL)
+ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kAutofillAiServerModelCacheAge);
+ COMPONENT_EXPORT(AUTOFILL)
+--- a/components/enterprise/connectors/core/BUILD.gn
++++ b/components/enterprise/connectors/core/BUILD.gn
+@@ -169,6 +169,7 @@ if (enterprise_cloud_content_analysis || is_android) {
+       "//components/enterprise/obfuscation/core:enterprise_obfuscation",
+       "//components/file_access",
+       "//components/policy/core/browser",
++      "//components/safe_browsing:buildflags",
+       "//components/safe_browsing/core/common",
+       "//crypto",
+       "//mojo/public/cpp/bindings",
+--- a/components/enterprise/connectors/core/cloud_content_scanning/cloud_binary_upload_service_base.cc
++++ b/components/enterprise/connectors/core/cloud_content_scanning/cloud_binary_upload_service_base.cc
+@@ -19,6 +19,7 @@
+ #include "components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader.h"
+ #include "components/enterprise/connectors/core/features.h"
+ #include "components/enterprise/connectors/core/reporting_utils.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "net/http/http_status_code.h"
+ #include "net/traffic_annotation/network_traffic_annotation.h"
+ #include "url/gurl.h"
+@@ -384,7 +385,7 @@ void CloudBinaryUploadServiceBase::LogResponseDebugInfo(
+     const ContentAnalysisResponse& response,
+     int http_status,
+     const std::string& response_data) {
+-#if !BUILDFLAG(IS_IOS)
++#if !BUILDFLAG(IS_IOS) && BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+   safe_browsing::WebUIContentInfoSingleton::GetInstance()
+       ->AddToDeepScanRequests(request->per_profile_request(),
+                               request->access_token(), upload_info,
+--- a/components/resources/components_resources.grd
++++ b/components/resources/components_resources.grd
+@@ -29,6 +29,7 @@ dev_ui_components_resources.grd.
+ 
+       <if expr="is_android">
+         <part file="android_system_error_page_resources.grdp" />
++        <part file="supervised_user_resources.grdp" />
+       </if>
+       <if expr="enable_private_insights">
+         <part file="private_insights_resources.grdp" />
+--- a/components/safe_browsing/content/browser/triggers/trigger_manager.cc
++++ b/components/safe_browsing/content/browser/triggers/trigger_manager.cc
+@@ -13,6 +13,7 @@
+ #include "components/safe_browsing/content/browser/threat_details/threat_details.h"
+ #include "components/safe_browsing/content/browser/web_contents_key.h"
+ #include "components/safe_browsing/core/common/features.h"
++#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/security_interstitials/core/unsafe_resource.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_thread.h"
+--- a/components/search_engines/android/template_url_service_android.cc
++++ b/components/search_engines/android/template_url_service_android.cc
+@@ -457,7 +457,8 @@ bool TemplateUrlServiceAndroid::SetPlayAPISearchEngine(
+     if (regulatory_api_turl->safe_for_autoreplace()) {
+       template_url_service_->ResetTemplateURL(
+           regulatory_api_turl, regulatory_api_turl->short_name(),
+-          regulatory_api_turl->keyword(), regulatory_api_turl->url());
++          regulatory_api_turl->keyword(), regulatory_api_turl->url(),
++          regulatory_api_turl->suggestions_url());
+     }
+   }
+ 
+@@ -512,7 +513,8 @@ bool TemplateUrlServiceAndroid::EditSearchEngine(
+   }
+ 
+   template_url_service_->ResetTemplateURL(template_url, short_name, new_keyword,
+-                                          search_url);
++                                          search_url,
++                                          template_url->suggestions_url());
+   return true;
+ }
+ 
+--- a/components/signin/public/base/BUILD.gn
++++ b/components/signin/public/base/BUILD.gn
+@@ -276,6 +276,14 @@ component("signin_switches") {
+     "signin_switches.h",
+   ]
+ 
++  # Android UI still reads some of these prefs.
++  if (is_android) {
++    sources += [
++      "signin_pref_names.cc",
++      "signin_pref_names.h",
++    ]
++  }
++
+   deps = [
+     ":signin_buildflags",
+     "//base",

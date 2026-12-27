@@ -1,0 +1,199 @@
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -2921,10 +2924,6 @@ if (_is_default_toolchain) {
+       "java/src/org/chromium/chrome/browser/resources/ResourceMapper.java",
+       "java/src/org/chromium/chrome/browser/rlz/RevenueStats.java",
+       "java/src/org/chromium/chrome/browser/rlz/RlzPingHandler.java",
+-      "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingPasswordReuseDialogBridge.java",
+-      "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingReferringAppBridge.java",
+-      "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingSettingsNavigation.java",
+-      "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingSuspiciousSiteDialogBridge.java",
+       "java/src/org/chromium/chrome/browser/segmentation_platform/ContextualPageActionController.java",
+       "java/src/org/chromium/chrome/browser/sharing/sms_fetcher/SmsFetcherMessageHandler.java",
+       "java/src/org/chromium/chrome/browser/shortcuts/BrowserCommandDelegate.java",
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -1055,10 +1056,6 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/rlz/RevenueStats.java",
+   "java/src/org/chromium/chrome/browser/rlz/RlzPingHandler.java",
+   "java/src/org/chromium/chrome/browser/safe_browsing/PasswordProtectionBroadcastReceiver.java",
+-  "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingPasswordReuseDialogBridge.java",
+-  "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingReferringAppBridge.java",
+-  "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingSettingsNavigation.java",
+-  "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingSuspiciousSiteDialogBridge.java",
+   "java/src/org/chromium/chrome/browser/safety_check/SafetyCheckUpdatesDelegateImpl.java",
+   "java/src/org/chromium/chrome/browser/screenshotprovider/ScreenshotContentProviderImpl.java",
+   "java/src/org/chromium/chrome/browser/searchwidget/SearchActivity.java",
+--- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
+@@ -46,7 +46,6 @@ import org.chromium.chrome.browser.privacy_guide.PrivacyGuideFragment;
+ import org.chromium.chrome.browser.privacy_guide.PrivacyGuideInteractions;
+ import org.chromium.chrome.browser.profiles.Profile;
+ import org.chromium.chrome.browser.safe_browsing.AdvancedProtectionStatusManagerAndroidBridge;
+-import org.chromium.chrome.browser.safe_browsing.metrics.SettingsAccessPoint;
+ import org.chromium.chrome.browser.safe_browsing.settings.SafeBrowsingSettingsFragment;
+ import org.chromium.chrome.browser.safety_hub.SafetyHubExpandablePreference;
+ import org.chromium.chrome.browser.safety_hub.SafetyHubModuleProperties;
+@@ -179,19 +178,9 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+ 
+         maybeShowAdvancedProtectionSection();
+ 
+-        Preference safeBrowsingPreference = findPreference(PREF_SAFE_BROWSING);
+-        safeBrowsingPreference.setSummary(
+-                SafeBrowsingSettingsFragment.getSafeBrowsingSummaryString(
+-                        getContext(), getProfile()));
+-        safeBrowsingPreference.setOnPreferenceClickListener(
+-                (preference) -> {
+-                    preference
+-                            .getExtras()
+-                            .putInt(
+-                                    SafeBrowsingSettingsFragment.ACCESS_POINT,
+-                                    SettingsAccessPoint.PARENT_SETTINGS);
+-                    return false;
+-                });
++        // Helium has neither Safe Browsing nor password leak detection.
++        findPreference(PREF_SAFE_BROWSING).setVisible(false);
++        findPreference(PREF_PASSWORD_LEAK_DETECTION).setVisible(false);
+ 
+         setHasOptionsMenu(true);
+ 
+@@ -644,9 +633,8 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+                         indexData.removeEntry(getUniqueId(PREF_ADVANCED_PROTECTION_INFO));
+                     }
+ 
+-                    // The summary in 'Safe Browsing' is a template string. Removes it.
+-                    indexData.updateEntrySummaryForKey(
+-                            frag, PREF_SAFE_BROWSING, /* summaryId= */ 0);
++                    indexData.removeEntry(getUniqueId(PREF_SAFE_BROWSING));
++                    indexData.removeEntry(getUniqueId(PREF_PASSWORD_LEAK_DETECTION));
+                 }
+             };
+ }
+--- a/chrome/browser/safe_browsing/android/BUILD.gn
++++ b/chrome/browser/safe_browsing/android/BUILD.gn
+@@ -18,29 +18,10 @@ source_set("android") {
+ 
+   deps = [
+     ":jni_headers",
+-    "//chrome/browser:browser_process",
+-    "//chrome/browser/profiles",
++    "//base",
++    "//chrome/browser/profiles:profile",
+     "//chrome/browser/safe_browsing:advanced_protection",
+-    "//components/password_manager/core/browser/leak_detection",
+-    "//components/password_manager/core/common",
+-    "//components/prefs",
+-    "//components/safe_browsing/content/browser:safe_browsing_service",
+-    "//components/safe_browsing/core/common:safe_browsing_prefs",
+-    "//components/safe_browsing/core/common/hashprefix_realtime:hash_realtime_utils",
+-    "//components/signin/public/identity_manager",
+-
+-    # NOTE: This target cannot depend on //chrome/browser as the latter
+-    # indirectly depends on it. As a result, we need to add some dependencies
+-    # explicitly here to avoid flaky build failures that otherwise can occur.
+-    # TODO(crbug.com/40773813): Resolve the circular dependency structure so
+-    # that workarounds aren't needed.
+-    "//chrome/common",
+-    "//content/public/browser",
+   ]
+-
+-  if (safe_browsing_mode != 0) {
+-    deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+-  }
+ }
+ 
+ generate_jni("test_support_jni") {
+--- a/chrome/browser/safe_browsing/android/safe_browsing_bridge.cc
++++ b/chrome/browser/safe_browsing/android/safe_browsing_bridge.cc
+@@ -2,77 +2,54 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include <string>
++
+ #include "base/android/jni_string.h"
+-#include "base/files/file_path.h"
+-// NOTE: This target is transitively depended on by //chrome/browser and thus
+-// can't depend on it.
+-#include "chrome/browser/browser_process.h"
+ #include "chrome/browser/profiles/profile.h"
+-#include "chrome/browser/safe_browsing/advanced_protection/advanced_protection_status_manager.h"
+-#include "chrome/browser/safe_browsing/advanced_protection/advanced_protection_status_manager_factory.h"
+-#include "chrome/browser/signin/identity_manager_factory.h"  // nogncheck
+-#include "components/password_manager/core/common/password_manager_pref_names.h"
+-#include "components/prefs/pref_service.h"
+-#include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"
+-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+-#include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+-#include "content/public/browser/web_contents.h"
+ 
+ // Must come after headers that provide symbols used by @JniType.
+ #include "chrome/browser/safe_browsing/android/jni_headers/SafeBrowsingBridge_jni.h"
+ 
++// Helium is built without Safe Browsing, but Java code all over the browser
++// asks for its state. Always answer that it's off.
++
+ namespace safe_browsing {
+ 
+ static int32_t JNI_SafeBrowsingBridge_UmaValueForFile(const std::string& path) {
+-  return safe_browsing::FileTypePolicies::GetInstance()->UmaValueForFile(
+-      base::FilePath(path));
++  return 0;
+ }
+ 
+ static bool JNI_SafeBrowsingBridge_GetSafeBrowsingExtendedReportingEnabled(
+     Profile* profile) {
+-  return safe_browsing::IsExtendedReportingEnabled(*profile->GetPrefs());
++  return false;
+ }
+ 
+ static void JNI_SafeBrowsingBridge_SetSafeBrowsingExtendedReportingEnabled(
+     Profile* profile,
+-    bool enabled) {
+-  safe_browsing::SetExtendedReportingPrefAndMetric(
+-      profile->GetPrefs(), enabled,
+-      safe_browsing::SBER_OPTIN_SITE_ANDROID_SETTINGS);
+-}
++    bool enabled) {}
+ 
+ static bool JNI_SafeBrowsingBridge_GetSafeBrowsingExtendedReportingManaged(
+     Profile* profile) {
+-  return profile->GetPrefs()->IsManagedPreference(
+-      prefs::kSafeBrowsingScoutReportingEnabled);
++  return false;
+ }
+ 
+ static int32_t JNI_SafeBrowsingBridge_GetSafeBrowsingState(Profile* profile) {
+-  return static_cast<int32_t>(
+-      safe_browsing::GetSafeBrowsingState(*profile->GetPrefs()));
++  return static_cast<int32_t>(SafeBrowsingState::NO_SAFE_BROWSING);
+ }
+ 
+ static void JNI_SafeBrowsingBridge_SetSafeBrowsingState(Profile* profile,
+-                                                        int32_t state) {
+-  return safe_browsing::SetSafeBrowsingState(
+-      profile->GetPrefs(), static_cast<SafeBrowsingState>(state),
+-      /*is_esb_enabled_by_account_integration=*/false);
+-}
++                                                        int32_t state) {}
+ 
+ static void JNI_SafeBrowsingBridge_EnableSafeBrowsingSettingSetLocallyPref(
+-    Profile* profile) {
+-  return safe_browsing::EnableSafeBrowsingSettingSetLocallyPref(
+-      profile->GetPrefs());
+-}
++    Profile* profile) {}
+ 
+ static bool JNI_SafeBrowsingBridge_IsSafeBrowsingManaged(Profile* profile) {
+-  return safe_browsing::IsSafeBrowsingPolicyManaged(*profile->GetPrefs());
++  return false;
+ }
+ 
+ static bool JNI_SafeBrowsingBridge_IsHashRealTimeLookupEligibleInSession() {
+-  return safe_browsing::hash_realtime_utils::
+-      IsHashRealTimeLookupEligibleInSession();
++  return false;
+ }
+ 
+ }  // namespace safe_browsing
