@@ -14,7 +14,7 @@ only what Android needs on top of them:
 > [!WARNING]
 > This port is new and hasn't been tested on a real phone. A `LIGHT=1` arm64 APK
 > was run in an Android 12 emulator: it installs, opens, loads a local test page,
-> and uBlock Origin blocks ad scripts on it. Everything else in the lists below
+> and uBlock Origin blocks ad scripts and hides ad banners on it. Everything else in the lists below
 > describes what the code does, not what has been tested.
 
 ## Building
@@ -79,6 +79,9 @@ component updates, the `helium://` scheme, `helium://flags`.
   doesn't support on Android. Background pages that always run, like uBlock
   Origin's, get a higher priority so that Android is less likely to stop them, and
   are restarted if it does.
+- **Ads right after launch.** The first page doesn't wait for uBlock Origin to
+  start, so a page opened or restored at launch can show ads until it's reloaded.
+  The code is shared with desktop, but Android restarts apps far more often.
 - **Push notifications.** Android can only wake an app up via Google Play
   services, so Helium's own push server isn't used. Push is off by default and
   has its own toggle that says so.
